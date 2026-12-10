@@ -30,6 +30,15 @@ export function Modal({
         <Dialog.Overlay className="modal-overlay" />
         <Dialog.Content
           className={`modal ${kind}`}
+          onEscapeKeyDown={(event) => {
+            // Radix sees Escape before React's editor handler. Let the draft
+            // handle it without dismissing the dialog around it.
+            if (
+              event.target instanceof HTMLElement &&
+              event.target.closest("[data-inline-editor]")
+            )
+              event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             const match =

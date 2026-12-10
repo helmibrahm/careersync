@@ -30,6 +30,11 @@ function EventButton({ event, open }: { event: AgendaEvent; open: OpenEvent }) {
       <time dateTime={event.starts}>{time(event.starts)}</time>
       <strong>{event.title}</strong>
       <small>{event.company}</small>
+      {event.status && (
+        <span className={`event-status ${event.status.toLowerCase()}`}>
+          {event.status}
+        </span>
+      )}
     </button>
   );
 }
@@ -41,7 +46,9 @@ export function Calendar({
   open: OpenEvent;
 }) {
   const [monday, setMonday] = useState(demoMonday);
-  const [view, setView] = useState<"Week" | "Agenda">("Week");
+  const [view, setView] = useState<"Week" | "Agenda">(() =>
+    window.matchMedia?.("(max-width: 650px)").matches ? "Agenda" : "Week",
+  );
   const days = Array.from({ length: 7 }, (_, i) => plusDays(monday, i));
   const weekEvents = events
     .filter((event) => days.includes(dayKey(event.starts)))
@@ -50,7 +57,7 @@ export function Calendar({
     <>
       <PageHeading
         title="Calendar"
-        description="Browse demo interviews and personal planning blocks in local time."
+        description="See sample interviews and time set aside to prepare."
         action={<Badge>Asia/Kuala_Lumpur · MYT</Badge>}
       />
       <section className="panel calendar-panel" aria-labelledby="week-heading">
@@ -81,7 +88,11 @@ export function Calendar({
             </button>
           </div>
           <h2 id="week-heading" aria-live="polite">
-            {shortDate(monday)} – {shortDate(days[6])} {days[6].slice(0, 4)}
+            <span>{shortDate(monday)}</span>
+            {" – "}
+            <span>
+              {shortDate(days[6])} {days[6].slice(0, 4)}
+            </span>
           </h2>
           <div className="segmented" aria-label="Calendar view">
             {(["Week", "Agenda"] as const).map((option) => (
@@ -115,12 +126,10 @@ export function Calendar({
                       timeZone: zone,
                       weekday: "short",
                     }).format(new Date(`${date}T12:00:00+08:00`))}
-                    <span>
-                      {shortDate(date)}
-                      {date === demoDate && (
-                        <span className="demo-day-label"> · Demo date</span>
-                      )}
-                    </span>
+                    <span>{shortDate(date)}</span>
+                    {date === demoDate && (
+                      <span className="demo-day-label">Demo day</span>
+                    )}
                   </h3>
                   <ul>
                     {weekEvents
@@ -197,10 +206,17 @@ export function EventDetail({
               <Clock size={15} /> Time
             </dt>
             <dd>
-              {time(event.starts)}–{time(event.ends)} MYT · {zone}
+              <span className="time-range">
+                {time(event.starts)}–{time(event.ends)} MYT
+              </span>
             </dd>
           </div>
         </dl>
+        {event.status && (
+          <span className={`event-status ${event.status.toLowerCase()}`}>
+            {event.status}
+          </span>
+        )}
         <p>{event.body}</p>
         <button
           type="button"

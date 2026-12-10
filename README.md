@@ -2,9 +2,9 @@
 
 A private recruitment workspace for a single job seeker. Start with the actions and interviews that need attention, then follow each application from first interest to outcome. Dark-first, self-hostable by design, and useful with integrations and AI off.
 
-## Phase 0 — local prototype only
+## Phase 0.1 — local prototype only
 
-The prototype includes Today, Applications and details, Pipeline, Smart Inbox, Calendar and Integration settings. All records are fictional. There is no production API, database, login, Gmail, Calendar, Telegram or AI connection. Do not enter real records into the prototype. Future open-source release is intended under MIT; no remote or deployment is part of Phase 0.
+The prototype includes Today, an Applications workspace with Table and Pipeline views, a tabbed application drawer, Smart Inbox, Calendar and Integration settings. All records are fictional. There is no production API, database, login, Gmail, Calendar, Telegram or AI connection. Do not enter real records into the prototype. Future open-source release is intended under MIT; no remote or deployment is part of Phase 0.
 
 From the repository root, with Node 24:
 
@@ -36,6 +36,7 @@ Or use an existing Chrome installation by setting `PLAYWRIGHT_CHANNEL=chrome` fo
 - [Security threat model and provider gates](docs/security-integrations.md)
 - [Design brief](docs/design.md)
 - [Dependency decisions](docs/dependencies.md)
-- [Phase 0 review, screenshot index and limits](docs/phase-0-review.md)
+- [Phase 0 planning and prototype review](docs/phase-0-review.md)
+- [Phase 0.1 verification, screenshot index and handoff](docs/phase-0.1-review.md)
 
 The next approved implementation should be the manual CRM foundation, not automation. Provider connections, real records, private infrastructure and remote publication require separate approvals.

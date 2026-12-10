@@ -23,23 +23,14 @@ const sanitizeWidth = (value: unknown) =>
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div className="brand" aria-label="CareerSync">
-      <svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
-        <rect width="30" height="30" rx="7" fill="currentColor" />
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <path fill="currentColor" d="M2 8.5 16 1l7 3.8L9 12.3v7.4l-7-3.8Z" />
         <path
-          fill="none"
-          stroke="var(--canvas)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="1.65"
-          d="M21 10a7 7 0 1 0 0 10M17.5 15h4m-2-2v4"
+          fill="currentColor"
+          d="m30 16.1-7 3.8v-7.6L9 19.9 2 16.1v7.4L16 31l14-7.5Z"
         />
-        <circle cx="10.6" cy="15" r="1.15" fill="var(--canvas)" />
       </svg>
-      {!collapsed && (
-        <span>
-          CareerSync<small>JOB SEARCH WORKSPACE</small>
-        </span>
-      )}
+      {!collapsed && <span>CareerSync</span>}
     </div>
   );
 }
@@ -72,7 +63,11 @@ function Navigation({
         href={`#${id}`}
         title={collapsed ? name : undefined}
         aria-label={name}
-        aria-current={page === id ? "page" : undefined}
+        aria-current={
+          page === id || (id === "applications" && page === "pipeline")
+            ? "page"
+            : undefined
+        }
         onClick={(event) => select(event, id)}
       >
         <Icon size={17} strokeWidth={1.65} aria-hidden="true" />
@@ -83,11 +78,13 @@ function Navigation({
     <nav aria-label="Primary navigation" className="rail-nav">
       <div>
         {!collapsed && <p>WORKSPACE</p>}
-        {group(pages.slice(0, 5))}
+        {group(
+          pages.filter(({ id }) => id !== "pipeline" && id !== "integrations"),
+        )}
       </div>
       <div>
         {!collapsed && <p>SETTINGS</p>}
-        {group(pages.slice(5))}
+        {group(pages.filter(({ id }) => id === "integrations"))}
       </div>
     </nav>
   );
@@ -118,7 +115,9 @@ export function Shell({
   const [mobile, setMobile] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
-  const current = pages.find((item) => item.id === page)!;
+  const current = pages.find(
+    (item) => item.id === (page === "pipeline" ? "applications" : page),
+  )!;
   function restoreMenu() {
     setMobile(false);
     requestAnimationFrame(() => menu.current?.focus());
@@ -157,7 +156,7 @@ export function Shell({
           ) : (
             <span>
               <strong>Fictional demo</strong>
-              <small>Local only · Phase 0</small>
+              <small>Local only</small>
             </span>
           )}
         </div>
@@ -246,12 +245,12 @@ export function Shell({
               type="button"
               id="search-trigger"
               className="button search-trigger"
-              aria-label="Search"
+              aria-label="Command search"
               aria-keyshortcuts="Control+K Meta+K"
               onClick={search}
             >
               <Search size={16} aria-hidden="true" />
-              <span>Search</span>
+              <span>Command search</span>
               <kbd>Ctrl K</kbd>
             </button>
             <button

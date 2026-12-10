@@ -1,23 +1,14 @@
-import {
-  Activity,
-  ArrowUpRight,
-  CalendarDays,
-  CircleDashed,
-  Clock,
-  Plug,
-  Sun,
-} from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, Clock } from "lucide-react";
 import { useRef } from "react";
 import { dayKey, fullDate, shortDate, time } from "../../common/format";
 import {
-  Badge,
   InlineAction,
   OpenRecordButton,
   PageHeading,
   StageBadge,
 } from "../../common/ui";
 import type { Commit, OpenEvent, OpenRecord } from "../../common/ui";
-import { demoClock, demoDate } from "../../repositories/model";
+import { compareTasks, demoClock, demoDate } from "../../repositories/model";
 import type { Workspace } from "../../repositories/model";
 
 export function Today({
@@ -34,15 +25,18 @@ export function Today({
   const queueHeading = useRef<HTMLHeadingElement>(null);
   const active = workspace.records.filter((record) => !record.archived);
   const queue = active
-    .filter(
-      (record) => record.nextAction && record.due && record.due <= demoDate,
+    .flatMap((record) =>
+      record.tasks
+        .filter((task) => !task.completed && task.due && task.due <= demoDate)
+        .map((task) => ({ record, task })),
     )
-    .sort((a, b) => a.due.localeCompare(b.due));
+    .sort((a, b) => compareTasks(a.task, b.task));
   const agenda = workspace.events
     .filter((event) => dayKey(event.starts) === demoDate)
     .sort((a, b) => a.starts.localeCompare(b.starts));
   const nextEvent = agenda.find(
-    (event) => Date.parse(event.starts) >= Date.parse(demoClock),
+    (event) =>
+      event.status && Date.parse(event.starts) >= Date.parse(demoClock),
   );
   const activity = workspace.records
     .flatMap((record) =>
@@ -58,10 +52,9 @@ export function Today({
     <div className="today-workspace">
       <PageHeading
         title="Today"
-        description="Your next moves, meetings and recent changes."
+        description="Follow up, prepare for interviews, and see what changed."
         action={
           <span className="date-chip">
-            <Sun size={15} aria-hidden="true" />
             {fullDate(demoDate)}{" "}
             <span className="date-chip-demo">· Demo date</span>
           </span>
@@ -76,7 +69,7 @@ export function Today({
         >
           <CalendarDays size={16} aria-hidden="true" />
           <span>
-            <small>UP NEXT</small>
+            <small>Next interview</small>
             <strong>{nextEvent.title}</strong>
           </span>
           <time dateTime={nextEvent.starts}>{time(nextEvent.starts)} MYT</time>
@@ -84,17 +77,15 @@ export function Today({
         </button>
       )}
       <div className="today-grid">
-        <section className="panel queue-panel" aria-labelledby="queue-heading">
+        <section
+          className="worklist queue-panel"
+          aria-labelledby="queue-heading"
+        >
           <div className="section-heading">
-            <div className="section-kicker">
-              <CircleDashed size={14} aria-hidden="true" /> FOCUS QUEUE
-            </div>
             <h2 id="queue-heading" ref={queueHeading} tabIndex={-1}>
               Next actions <span className="numeric-tag">{queue.length}</span>
             </h2>
-            <p>
-              Open applications with an action due on or before the demo date.
-            </p>
+            <p>Tasks due today or earlier.</p>
           </div>
           {queue.length ? (
             <>
@@ -104,30 +95,65 @@ export function Today({
                 <span>DUE</span>
               </div>
               <ul className="queue-list">
-                {queue.map((record) => (
-                  <li key={record.id}>
+                {queue.map(({ record, task }) => (
+                  <li key={task.id}>
                     <div className="queue-role">
                       <OpenRecordButton record={record} open={openRecord} />
                       <span className="subtext">{record.company}</span>
-                      <StageBadge stage={record.stage} />
+                      <div className="stage-cell">
+                        <StageBadge stage={record.stage} />
+                        {record.held && (
+                          <span className="subtext">On hold</span>
+                        )}
+                      </div>
                     </div>
-                    <InlineAction
-                      record={record}
-                      commit={commit}
-                      onTriggerRemoved={() => queueHeading.current?.focus()}
-                    />
-                    <span className="due">
-                      <Clock size={13} aria-hidden="true" />
-                      {record.due === demoDate
-                        ? "Today"
-                        : shortDate(record.due)}
-                    </span>
+                    <div className="queue-action">
+                      <InlineAction
+                        record={record}
+                        task={task}
+                        commit={commit}
+                        onTriggerRemoved={() => queueHeading.current?.focus()}
+                      />
+                      {task.priority === "high" && (
+                        <span className="subtext priority">High priority</span>
+                      )}
+                    </div>
+                    <div className="queue-end">
+                      <time className="due" dateTime={task.due}>
+                        <Clock size={13} aria-hidden="true" />
+                        {task.due === demoDate ? "Today" : shortDate(task.due)}
+                      </time>
+                      <button
+                        className="icon-button task-complete"
+                        type="button"
+                        aria-label={`Complete task: ${task.title}`}
+                        title="Complete task"
+                        onClick={async (event) => {
+                          const button = event.currentTarget;
+                          if (
+                            (await commit(
+                              {
+                                type: "task-status",
+                                id: record.id,
+                                taskId: task.id,
+                                completed: true,
+                              },
+                              "Task completed.",
+                            )) &&
+                            !button.isConnected
+                          )
+                            queueHeading.current?.focus();
+                        }}
+                      >
+                        <Check size={16} aria-hidden="true" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
             </>
           ) : (
-            <p className="empty">No actions due on the demo date.</p>
+            <p className="empty">You’re caught up. No tasks are due.</p>
           )}
           <div className="panel-foot">
             <a href="#applications" className="text-link">
@@ -137,13 +163,10 @@ export function Today({
           </div>
         </section>
         <div className="today-side">
-          <section className="panel" aria-labelledby="agenda-heading">
+          <section className="worklist" aria-labelledby="agenda-heading">
             <div className="section-heading">
-              <div className="section-kicker">
-                <CalendarDays size={14} aria-hidden="true" /> KUALA LUMPUR · MYT
-              </div>
               <h2 id="agenda-heading">Local agenda</h2>
-              <p>Scheduled around the demo date.</p>
+              <p>Kuala Lumpur time · MYT</p>
             </div>
             <ul className="agenda-list">
               {agenda.map((event) => (
@@ -152,7 +175,10 @@ export function Today({
                     <time dateTime={event.starts}>{time(event.starts)}</time>
                     <span>
                       <strong>{event.title}</strong>
-                      <small>{event.company}</small>
+                      <small>
+                        {event.company}
+                        {event.status && <> · {event.status}</>}
+                      </small>
                     </span>
                     <ArrowUpRight size={14} aria-hidden="true" />
                   </button>
@@ -168,11 +194,8 @@ export function Today({
               </a>
             </div>
           </section>
-          <section className="panel" aria-labelledby="activity-heading">
+          <section className="worklist" aria-labelledby="activity-heading">
             <div className="section-heading">
-              <div className="section-kicker">
-                <Activity size={14} aria-hidden="true" /> WORKSPACE
-              </div>
               <h2 id="activity-heading">Recent activity</h2>
             </div>
             <ul className="activity-list">
@@ -190,19 +213,12 @@ export function Today({
             </ul>
           </section>
         </div>
-        <section className="connection-strip" aria-label="Integration preview">
-          <Plug size={18} aria-hidden="true" />
-          <div>
-            <strong>Connections are off</strong>
-            <span>
-              This is a fictional demo. No inbox or calendar is being monitored.
-            </span>
-          </div>
-          <Badge>Offline preview</Badge>
+        <p className="today-demo-note">
+          Sample data only.{" "}
           <a href="#integrations" className="text-link">
-            Integration settings <ArrowUpRight size={15} aria-hidden="true" />
+            No live connections <ArrowUpRight size={14} aria-hidden="true" />
           </a>
-        </section>
+        </p>
       </div>
     </div>
   );

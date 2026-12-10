@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { SortingState, VisibilityState } from "@tanstack/react-table";
 import { usePreference } from "../../common/preferences";
-import { stages } from "../../repositories/model";
+import { nextTask, stages } from "../../repositories/model";
 import type { Application, Stage } from "../../repositories/model";
 
 export const optionalColumns = [
@@ -46,8 +46,8 @@ export function useApplications(records: Application[]) {
       (row) =>
         row.archived === archived &&
         (stage === "All" || row.stage === stage) &&
-        [row.company, row.role, row.nextAction, row.location].some((item) =>
-          item.toLocaleLowerCase("en-MY").includes(needle),
+        [row.company, row.role, nextTask(row)?.title ?? "", row.location].some(
+          (item) => item.toLocaleLowerCase("en-MY").includes(needle),
         ),
     );
   }, [records, query, stage, archived]);

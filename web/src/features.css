@@ -207,27 +207,76 @@ textarea {
   justify-content: space-between;
 }
 
+.application-views {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--control);
+  border-radius: 7px;
+  padding: 3px;
+}
+.application-views a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 10px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.application-views a:hover,
+.application-views a[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.board-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.board-controls,
+.board-scroll-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.board-controls {
+  flex-shrink: 0;
+}
+.board-scroll-controls [aria-disabled="true"] {
+  background: var(--rail);
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
 .pipeline-scroll {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(206px, 1fr);
-  gap: 8px;
-  max-width: 100%;
+  grid-auto-columns: minmax(198px, 1fr);
+  gap: 10px;
   overflow-x: auto;
-  padding: 2px 1px 11px;
+  padding: 2px 1px 12px;
+  scrollbar-color: #606060 var(--rail);
 }
 .pipeline-scroll:focus-visible {
   outline-offset: 0;
 }
 .lane {
   min-width: 0;
-  min-height: 410px;
+  min-height: 365px;
   border: 1px solid var(--rules);
   border-radius: var(--radius);
   background: var(--rail);
 }
 .lane.drop-target {
-  border-color: var(--sage);
+  border-color: var(--text);
+  background: #202020;
 }
 .lane > header {
   display: flex;
@@ -236,8 +285,9 @@ textarea {
   padding: 10px;
   border-bottom: 1px solid var(--rules);
 }
-.lane > header .badge {
-  font-size: 11px;
+.lane > header h2 {
+  font-size: 13px;
+  font-weight: 620;
 }
 .lane > ul {
   display: grid;
@@ -261,50 +311,66 @@ textarea {
   overflow-wrap: anywhere;
 }
 .pipeline-record-title {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 3px;
+  gap: 0 3px;
 }
 .pipeline-record-title .record-link {
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.pipeline-record-title .record-link svg {
+  display: none;
+}
+.pipeline-record-title .record-link:hover {
+  text-decoration: underline;
+}
+.pipeline-record-title .subtext {
+  grid-column: 1 / -1;
+}
+.card-controls {
+  display: flex;
+  align-items: flex-start;
+}
+.stage-menu-trigger {
+  width: 25px;
+  min-height: 28px;
 }
 .drag-handle {
   color: var(--muted);
   cursor: grab;
-  padding: 3px 0 6px 3px;
+  padding-block: 5px;
 }
 .drag-handle:active {
   cursor: grabbing;
 }
 .pipeline-action {
   border-top: 1px solid var(--rules);
-  padding-top: 6px;
-  margin-top: 7px;
-}
-.pipeline-action small {
-  font-size: 9px;
-  letter-spacing: 0.07em;
-}
-.pipeline-action p {
+  padding-top: 7px;
+  margin-top: 8px;
   font-size: 12px;
 }
-.pipeline-action .subtext {
-  margin-top: 2px;
-  font-size: 11px;
-}
-.pipeline-picker {
+.card-meta {
   display: flex;
-  gap: 5px;
-  align-items: center;
-  padding-top: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 11px;
 }
-.pipeline-picker select {
-  flex: 1 1 0;
-  min-height: 30px;
-  font-size: 11px;
+.card-meta time,
+.time-range {
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .drag-handle {
+    display: none;
+  }
+  .stage-menu-trigger {
+    width: 44px;
+    min-height: 44px;
+  }
 }
 
 .inbox-layout {
@@ -338,7 +404,7 @@ textarea {
   background: var(--surface-hover);
 }
 .inbox-list button[aria-pressed="true"] {
-  border-inline-start-color: var(--sage);
+  border-inline-start-color: var(--text);
   background: var(--surface-hover);
 }
 .inbox-subject {
@@ -407,6 +473,10 @@ textarea {
 .calendar-toolbar h2 {
   font-size: 14px;
   font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-toolbar h2 span {
+  white-space: nowrap;
 }
 .calendar-nav,
 .segmented {
@@ -447,11 +517,12 @@ textarea {
   border-inline-start: 1px solid var(--rules);
 }
 .calendar-day.demo-day {
-  background: #222720;
+  background: #222222;
 }
 .calendar-day h3 {
   border-bottom: 1px solid var(--rules);
-  padding: 6px 8px;
+  padding: 8px;
+  min-height: 69px;
   font-size: 12px;
   font-weight: 620;
   background: rgba(0, 0, 0, 0.15);
@@ -463,8 +534,7 @@ textarea {
   color: var(--muted);
 }
 .calendar-day h3 .demo-day-label {
-  display: inline;
-  color: var(--sage);
+  color: var(--text);
 }
 .calendar-day ul {
   display: grid;
@@ -478,21 +548,21 @@ textarea {
   gap: 2px;
   text-align: left;
   border-radius: 4px;
-  padding: 6px;
-  border: 1px solid #394035;
-  background: #252d23;
+  padding: 8px;
+  border: 1px solid var(--control);
+  background: var(--rail);
   overflow-wrap: anywhere;
 }
 .calendar-event:hover {
-  background: #313b2e;
+  background: var(--surface-hover);
 }
 .calendar-event time {
-  font-size: 10px;
-  color: var(--sage);
+  font-size: 12px;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .calendar-event strong {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.25;
 }
 .calendar-event small {
@@ -521,8 +591,27 @@ textarea {
   column-gap: 8px;
   min-height: 45px;
 }
-.calendar-agenda .calendar-event small {
+.calendar-agenda .calendar-event small,
+.calendar-agenda .event-status {
   grid-column: 2;
+}
+.event-status {
+  display: inline-block;
+  justify-self: start;
+  max-width: 100%;
+  padding: 2px 5px;
+  margin-top: 3px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 550;
+}
+.event-status.confirmed {
+  color: var(--sage);
+  background: var(--sage-bg);
+}
+.event-status.proposed {
+  color: var(--amber);
+  background: var(--amber-bg);
 }
 
 .providers li {
@@ -645,7 +734,7 @@ textarea {
 }
 .form-grid label,
 .note-form,
-.detail-stage {
+.task-form label {
   display: grid;
   align-content: start;
   gap: 4px;
@@ -667,7 +756,24 @@ textarea {
   color: var(--amber);
   font-size: 12px;
 }
-.detail-lead {
+.record-drawer {
+  width: min(100%, 510px);
+  background: var(--rail);
+}
+.record-drawer .modal-header {
+  padding: 24px 24px 18px;
+}
+.record-drawer .modal-header h2 {
+  font-size: 27px;
+}
+.record-drawer .modal-header p {
+  font-size: 14px;
+}
+.record-drawer .detail-body {
+  padding: 16px 24px 24px;
+}
+.detail-lead,
+.detail-management {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -676,11 +782,47 @@ textarea {
 .detail-lead .button {
   margin-inline-start: auto;
 }
-.record-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.record-kind {
+  font-size: 12px;
+  color: var(--muted);
+}
+.record-kind span {
+  margin-inline: 3px;
+}
+.detail-views.segmented {
+  margin: 17px 0 4px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   gap: 10px;
-  padding-block: 14px;
+}
+.detail-views.segmented button {
+  min-height: 38px;
+  padding-inline: 5px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+}
+.detail-views.segmented button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: transparent;
+}
+.detail-views button:hover {
+  color: var(--text);
+}
+.record-facts {
+  margin-top: 9px;
+}
+.record-facts > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.68fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 43px;
+  border-top: 1px solid var(--rules);
+}
+.record-facts select {
+  max-width: 100%;
 }
 .record-facts dt,
 .event-detail dt {
@@ -688,47 +830,81 @@ textarea {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .record-facts dd,
 .event-detail dd {
   font-size: 13px;
-  margin-top: 2px;
   overflow-wrap: anywhere;
 }
-.detail-stage {
-  grid-template-columns: auto minmax(0, 145px);
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 11px;
-}
-.detail-section {
+.detail-section,
+.detail-management {
   border-top: 1px solid var(--rules);
-  padding-block: 12px;
+  padding-block: 15px;
 }
 .detail-section h3 {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 630;
-  margin-bottom: 5px;
+  margin-bottom: 7px;
+}
+.detail-section > .subtext {
+  margin-top: 6px;
 }
 .detail-entries {
   display: grid;
-  gap: 5px;
+}
+.detail-entries li + li {
+  border-top: 1px solid var(--rules);
 }
 .detail-entries li {
-  padding: 6px 0;
+  padding: 8px 0;
 }
 .detail-entries p {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  font-size: 13px;
+  font-size: 14px;
 }
 .detail-entries time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
+}
+.detail-entries time span {
+  white-space: nowrap;
+}
+.detail-section-heading,
+.task-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.task-list li {
+  min-height: 53px;
+  margin-top: 8px;
+  padding-block: 8px;
+  border-top: 1px solid var(--rules);
+  overflow-wrap: anywhere;
+}
+.task-list li > div:first-child {
+  min-width: 0;
+}
+.task-list li strong {
+  font-size: 13px;
+}
+.task-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.task-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.task-form input,
+.task-form select {
+  width: 100%;
 }
 .note-form {
   margin-top: 8px;
@@ -856,8 +1032,16 @@ textarea {
   .pipeline-scroll {
     grid-auto-columns: minmax(230px, 74%);
   }
-  .pipeline-picker select {
-    min-height: 38px;
+  .application-views a {
+    min-height: 40px;
+  }
+  .record-drawer .detail-body,
+  .record-drawer .modal-header {
+    padding-inline: 16px;
+  }
+  .record-drawer .icon-button,
+  .detail-views.segmented button {
+    min-height: 42px;
   }
   .providers li {
     grid-template-columns: auto minmax(0, 1fr);
@@ -870,11 +1054,12 @@ textarea {
   .calendar-toolbar h2 {
     order: 3;
     width: 100%;
+    margin-block: 3px;
   }
   .form-grid {
     grid-template-columns: 1fr;
   }
-  .form-wide {
+  .form-grid .form-wide {
     grid-column: auto;
   }
   .inbox-actions {

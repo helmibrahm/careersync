@@ -20,16 +20,13 @@ import {
 } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { salaryLabel, shortDate } from "../../common/format";
-import {
-  InlineAction,
-  OpenRecordButton,
-  PageHeading,
-  StageBadge,
-} from "../../common/ui";
+import { InlineAction, OpenRecordButton, StageBadge } from "../../common/ui";
 import type { Commit, OpenRecord } from "../../common/ui";
-import { stages } from "../../repositories/model";
+import { nextTask, stages } from "../../repositories/model";
 import type { Application } from "../../repositories/model";
-import { optionalColumns, useApplications } from "./use-applications";
+import { optionalColumns } from "./use-applications";
+
+import type { useApplications } from "./use-applications";
 
 function RecordMenu({
   row,
@@ -107,17 +104,18 @@ function RecordMenu({
 }
 
 export function Applications({
-  records,
+  tracker,
   open,
   edit,
   commit,
 }: {
-  records: Application[];
+  tracker: ReturnType<typeof useApplications>;
   open: OpenRecord;
   edit: OpenRecord;
   commit: Commit;
 }) {
-  const { state, events } = useApplications(records);
+  const { state, events } = tracker;
+  const search = useRef<HTMLInputElement>(null);
   const columns = useMemo<ColumnDef<Application>[]>(
     () => [
       {
@@ -134,22 +132,34 @@ export function Applications({
       {
         accessorKey: "stage",
         header: "Stage",
-        cell: ({ row }) => <StageBadge stage={row.original.stage} />,
+        cell: ({ row }) => (
+          <div className="stage-cell">
+            <StageBadge stage={row.original.stage} />
+            {row.original.held && <span className="subtext">On hold</span>}
+          </div>
+        ),
       },
       {
-        accessorKey: "nextAction",
+        id: "nextAction",
+        accessorFn: (row) => nextTask(row)?.title ?? "",
         header: "Next action",
         cell: ({ row }) => (
-          <InlineAction record={row.original} commit={commit} />
+          <InlineAction
+            record={row.original}
+            commit={commit}
+            onTriggerRemoved={() => search.current?.focus()}
+          />
         ),
       },
       {
         id: "due",
-        accessorFn: (row) => row.due || undefined,
+        accessorFn: (row) => nextTask(row)?.due || undefined,
         sortUndefined: "last",
         header: "Due",
-        cell: ({ row }) =>
-          row.original.due ? shortDate(row.original.due) : "—",
+        cell: ({ getValue }) => {
+          const due = getValue<string | undefined>();
+          return due ? shortDate(due) : "—";
+        },
       },
       {
         accessorKey: "location",
@@ -196,10 +206,6 @@ export function Applications({
   const rows = table.getRowModel().rows;
   return (
     <>
-      <PageHeading
-        title="Applications"
-        description="Manage your job search, from first interest to the final decision."
-      />
       <section className="panel table-panel" aria-label="Application tracker">
         <div className="application-modes" aria-label="Application view">
           <button
@@ -224,6 +230,7 @@ export function Applications({
             <Search size={15} aria-hidden="true" />
             <span className="sr-only">Search applications</span>
             <input
+              ref={search}
               type="search"
               placeholder="Search applications…"
               value={state.query}

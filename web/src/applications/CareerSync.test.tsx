@@ -58,31 +58,33 @@ it("archives and restores a record through the Applications row menu", async () 
 it("opens a calendar result via the Search keyboard shortcut, then returns focus on Escape", async () => {
   const user = start();
   await screen.findByRole("heading", { name: "Today" });
-  const trigger = screen.getByRole("button", { name: "Search" });
+  const trigger = screen.getByRole("button", { name: "Command search" });
   trigger.focus();
   await user.keyboard("{Control>}k{/Control}");
-  expect(screen.getByRole("dialog", { name: "Search" })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Command search" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   await user.click(trigger);
-  const dialog = screen.getByRole("dialog", { name: "Search" });
+  const dialog = screen.getByRole("dialog", { name: "Command search" });
   await user.type(
     within(dialog).getByRole("combobox", { name: "Search pages and records" }),
     "calendar",
   );
   await user.keyboard("{ArrowDown}{Enter}");
   expect(await screen.findByRole("heading", { name: "Calendar" })).toBeTruthy();
-  expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Command search" })).toBeNull();
 });
 
 it("moves an application between Pipeline stages without replacing its next action", async () => {
   const user = start();
-  await user.click(screen.getByRole("link", { name: "Pipeline" }));
-  const stage = await screen.findByRole("combobox", {
+  await user.click(screen.getByRole("link", { name: "Applications" }));
+  await user.click(await screen.findByRole("link", { name: "Pipeline" }));
+  const stage = await screen.findByRole("button", {
     name: "Move Product Designer to stage",
   });
-  await user.selectOptions(stage, "Offer");
-  const offer = screen.getByRole("region", { name: "Offer" });
+  await user.click(stage);
+  await user.click(screen.getByRole("menuitemradio", { name: "Offered" }));
+  const offer = screen.getByRole("region", { name: "Offered" });
   expect(
     await within(offer).findByRole("button", { name: "Product Designer" }),
   ).toBeTruthy();
@@ -111,7 +113,7 @@ it("creates an application and keeps a detail drawer keyboard-closeable", async 
 it("links a Smart Inbox source to a record without sending mail", async () => {
   const user = start();
   await user.click(screen.getByRole("link", { name: "Smart Inbox" }));
-  await screen.findByRole("heading", { name: "Source preview" });
+  await screen.findByRole("heading", { name: "Message preview" });
   await user.click(screen.getByRole("button", { name: "Link to application" }));
   expect(await screen.findByText(/Linked to Data Analyst/)).toBeTruthy();
 });
@@ -170,7 +172,7 @@ it("keeps the Today action editable independently of its stage", async () => {
   fireEvent.change(input, { target: { value: "Prepare prototype notes" } });
   await user.keyboard("{Enter}");
   expect(await screen.findByText("Prepare prototype notes")).toBeTruthy();
-  expect(screen.getAllByText("Interview").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Interviewing").length).toBeGreaterThan(0);
 });
 
 it("sorts scheduled applications ahead of applications with no due date", async () => {
@@ -228,6 +230,6 @@ it("persists column choices while discarding unknown stored settings", async () 
   await user.keyboard("{Escape}");
   expect(screen.getByRole("columnheader", { name: "Salary" })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Pipeline" }));
-  await user.click(screen.getByRole("link", { name: "Applications" }));
+  await user.click(screen.getByRole("link", { name: "Table" }));
   expect(screen.getByRole("columnheader", { name: "Salary" })).toBeTruthy();
 });

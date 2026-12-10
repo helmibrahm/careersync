@@ -1,4 +1,4 @@
-import { Check, FileText, Inbox, Link2, X } from "lucide-react";
+import { Check, Inbox, Link2, X } from "lucide-react";
 import { useState } from "react";
 import { shortDate, time } from "../../common/format";
 import { Badge, PageHeading } from "../../common/ui";
@@ -46,23 +46,18 @@ export function SmartInbox({
     <>
       <PageHeading
         title="Smart Inbox"
-        description="Review suggestions from fictional hiring messages before linking them to an application."
+        description="Review sample hiring messages and decide what belongs with an application."
         action={<Badge>Sample messages only</Badge>}
       />
       <div className="section-banner">
         <Inbox size={17} aria-hidden="true" />
-        <span>
-          No mailbox is connected. Linking, dismissing and reviewing only change
-          this demo workspace.
-        </span>
+        <span>No mailbox is connected. Decisions only affect this demo.</span>
       </div>
       <div className="inbox-layout">
         <section className="panel" aria-labelledby="source-queue">
           <div className="section-heading">
-            <div className="section-kicker">TRIAGE</div>
             <h2 id="source-queue">
-              Source queue{" "}
-              <span className="numeric-tag">{pending} pending</span>
+              Messages <span className="numeric-tag">{pending} to review</span>
             </h2>
           </div>
           <ul className="inbox-list">
@@ -91,7 +86,7 @@ export function SmartInbox({
                           : "neutral"
                     }
                   >
-                    {item.status}
+                    {item.status === "Pending" ? "Needs review" : item.status}
                   </Badge>
                 </button>
               </li>
@@ -105,15 +100,14 @@ export function SmartInbox({
           <div className="inbox-preview">
             <section className="panel" aria-labelledby="suggestion-heading">
               <div className="section-heading">
-                <div className="section-kicker">RULE-BASED SAMPLE</div>
-                <h2 id="suggestion-heading">Suggestion</h2>
+                <h2 id="suggestion-heading">Suggested update</h2>
                 <p>{source.suggestion}</p>
               </div>
               <div className="inbox-inner">
                 {source.status === "Pending" ? (
                   <>
                     <label className="link-target">
-                      Application to link
+                      Related application
                       <select
                         value={target?.id ?? ""}
                         onChange={(event) => setTargetId(event.target.value)}
@@ -180,10 +174,7 @@ export function SmartInbox({
             </section>
             <section className="panel" aria-labelledby="source-heading">
               <div className="section-heading">
-                <div className="section-kicker">
-                  <FileText size={14} aria-hidden="true" /> FICTIONAL SOURCE
-                </div>
-                <h2 id="source-heading">Source preview</h2>
+                <h2 id="source-heading">Message preview</h2>
               </div>
               <div className="inbox-inner source-message">
                 <dl>
@@ -206,7 +197,7 @@ export function SmartInbox({
                 </dl>
                 <blockquote>{source.excerpt}</blockquote>
                 <p className="subtext">
-                  This is a static sample, not a received email.
+                  Fictional message. No email was received or sent.
                 </p>
               </div>
             </section>

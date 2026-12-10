@@ -15,7 +15,6 @@ import {
 import { Calendar, EventDetail } from "../features/calendar/Calendar";
 import { SmartInbox } from "../features/inbox/SmartInbox";
 import { Integrations } from "../features/integrations/Integrations";
-import { Pipeline } from "../features/pipeline/Pipeline";
 import { Today } from "../features/today/Today";
 import {
   makeStore,
@@ -31,8 +30,9 @@ type Overlay =
   | { kind: "search" | "new" }
   | { kind: "detail" | "edit" | "event"; id: string };
 
-const Applications = lazy(async () => ({
-  default: (await import("../features/applications/Applications")).Applications,
+const ApplicationsWorkspace = lazy(async () => ({
+  default: (await import("../features/applications/ApplicationsWorkspace"))
+    .ApplicationsWorkspace,
 }));
 
 function WorkspaceApp() {
@@ -121,15 +121,17 @@ function WorkspaceApp() {
       if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
     });
   }
-  const navigate = useCallback((next: Page) => {
+  const navigate = useCallback((next: Page, keepFocus = false) => {
     if (getPage() === next) return;
     window.history.pushState(null, "", `#${next}`);
     setPage(next);
-    focusMain();
+    setFeedback((item) => ({ ...item, message: "" }));
+    if (!keepFocus) focusMain();
   }, []);
   useEffect(() => {
     const update = () => {
       setPage(getPage());
+      setFeedback((item) => ({ ...item, message: "" }));
       focusMain();
     };
     window.addEventListener("hashchange", update);
@@ -195,7 +197,7 @@ function WorkspaceApp() {
               commit={commit}
             />
           )}
-          {page === "applications" && (
+          {(page === "applications" || page === "pipeline") && (
             <Suspense
               fallback={
                 <p role="status" className="empty">
@@ -203,20 +205,15 @@ function WorkspaceApp() {
                 </p>
               }
             >
-              <Applications
+              <ApplicationsWorkspace
+                view={page}
+                show={(view) => navigate(view, true)}
                 records={data.records}
                 open={openRecord}
                 edit={edit}
                 commit={commit}
               />
             </Suspense>
-          )}
-          {page === "pipeline" && (
-            <Pipeline
-              records={data.records}
-              open={openRecord}
-              commit={commit}
-            />
           )}
           {page === "inbox" && (
             <SmartInbox workspace={data} open={openRecord} commit={commit} />

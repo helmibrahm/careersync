@@ -2,7 +2,7 @@
 
 ## The workspace, not the dashboard
 
-CareerSync is an **Operate** surface. The owner opens it to decide what to act on, then returns to the same queue after handling a record. Today leads with time-sensitive recruitment work and an agenda; there are no decorative metrics. A pipeline-first alternative makes stage distribution easy to scan but hides deadlines and replies among cards, so the pipeline is a separate view.
+CareerSync is a worklist first. The owner opens Today to decide what needs attention, then returns to the same queue after handling a record. The pipeline is a view of Applications, not a second product area or the default landing page.
 
 | Destination | Desktop | Mobile |
 | --- | --- | --- |
@@ -13,12 +13,14 @@ CareerSync is an **Operate** surface. The owner opens it to decide what to act o
 | Calendar | Week navigation and time zone; select a date or event to inspect it. | Date strip and chronological agenda, including empty days. |
 | Integrations | Thin settings list showing scope and the real disconnected/disabled state. No inactive decoration masquerading as a control. | Same hierarchy with stacked metadata. |
 
-Navigation prioritizes Today, Applications, Pipeline, Smart Inbox and Calendar, then Integrations. Companies, contacts, tasks and personal tools can earn their own destinations later. The default route is Today. The rail collapses independently of page selection; on small screens navigation becomes a drawer. Ctrl/⌘+K enters command search for navigation and records.
+Navigation prioritizes Today, Applications, Smart Inbox and Calendar, then Integrations. Applications has Table and Pipeline views; the board retains a direct link and a command palette entry. Companies, contacts and personal tools can earn their own destinations later. The default route is Today. The rail collapses independently of page selection; on small screens navigation becomes a drawer. Ctrl/⌘+K enters command search for navigation and records.
 
 ## Tokens and patterns
 
-Starting backgrounds are canvas `#111111`, rail `#161616`, surface `#1c1c1c`; decorative rule `#2a2a2a`, muted foreground `#a3a3a3`, primary foreground `#f5f5f5`. Primary action is light against dark ink; sage, amber and red convey meaning, not decoration. Use stronger control outlines where necessary and always pair color with text. Use self-hosted Geist, 14/20 body and 12/16 metadata, a compact 24–28 px page title, tabular dates, 4 px spacing increments and restrained radii. Choose rows, separators and typography over repeated cards. No gradients, glow, hero, remote fonts or copied visual assets.
+Starting backgrounds are canvas `#101010`, rail `#141414`, surface `#1a1a1a`; decorative rule `#2a2a2a`, muted foreground `#a3a3a3`, primary foreground `#f5f5f5`. Primary action is light against dark ink; sage, amber and red convey meaning, not decoration. Use stronger control outlines where necessary and always pair color with text. Use self-hosted Geist, 14/20 body and 12/16 metadata, a compact 24–28 px page title, tabular dates, 4 px spacing increments and restrained radii. Choose rows, separators and typography over repeated cards. No gradients, glow, hero, remote fonts or copied visual assets.
 
 Use actual buttons, field labels and native table semantics. Give icon buttons names, and detail sheets names, an explicit close control, Escape, and focus return. Preserve the list state while inspecting a record. Use a live announcement for local saves/moves; do not move focus unnecessarily. Date/action states stay independent from stage. Do not autosave edits on blur. Distinguish no results from empty input, make retries explicit if an operation can fail, and use source-specific connector statuses. Respect reduced motion and use large touch targets on mobile. Validate 1440 × 900, 1920 × 1080 and 390 × 844 in a real browser, with at least one revision after independent visual inspection.
 
-This is a Phase 0 design brief, not a claim that every behavior is implemented. See the Phase 0 review record for what was actually exercised.
+The geometric CareerSync mark is drawn in the prototype; no external brand asset is loaded. Reserve filled primary buttons for the immediate task. Use quieter icon actions and dividers for repeated rows; put stage moves in a contextual menu, with drag as a shortcut rather than a requirement. Record details separate Overview, Activity, Tasks and Notes. A non-modal desktop inspector could support comparing records without closing the panel, but the prototype keeps a modal sheet with a full-screen mobile layout to preserve a single editing context and predictable focus restoration. Revisit if users need frequent cross-record comparison.
+
+This document describes the design target. See the Phase 0 and Phase 0.1 review records for implementation and verification evidence.

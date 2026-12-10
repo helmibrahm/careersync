@@ -1,29 +1,19 @@
-import {
-  Archive,
-  CalendarDays,
-  FileText,
-  MapPin,
-  Pencil,
-  RotateCcw,
-} from "lucide-react";
+import { Archive, Pause, Play, Pencil, RotateCcw } from "lucide-react";
 import { useState } from "react";
-import {
-  dayKey,
-  fullDate,
-  salaryLabel,
-  shortDate,
-  time,
-} from "../../common/format";
+import { salaryLabel, shortDate, time } from "../../common/format";
 import { Modal } from "../../common/Modal";
 import { InlineAction, StageBadge } from "../../common/ui";
 import type { Commit } from "../../common/ui";
-import { demoDate, emptyDraft, stages } from "../../repositories/model";
+import { emptyDraft, nextTask, stages } from "../../repositories/model";
 import type {
   Activity,
   Application,
   Draft,
   Stage,
+  TaskDraft,
 } from "../../repositories/model";
+
+import { ApplicationTasks } from "./ApplicationTasks";
 
 export function ApplicationEditor({
   record,
@@ -41,12 +31,15 @@ export function ApplicationEditor({
           role: record.role,
           location: record.location,
           stage: record.stage,
-          nextAction: record.nextAction,
-          due: record.due,
           salary: record.salary,
         }
       : { ...emptyDraft },
   );
+  const [initialTask, setInitialTask] = useState<TaskDraft>({
+    title: "",
+    due: "",
+    priority: "normal",
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
@@ -74,7 +67,13 @@ export function ApplicationEditor({
           setBusy(true);
           if (
             await commit(
-              { type: "save", id: record?.id, draft },
+              {
+                type: "save",
+                id: record?.id,
+                draft,
+                initialTask:
+                  !record && initialTask.title.trim() ? initialTask : undefined,
+              },
               record ? "Application saved." : "Application created.",
             )
           )
@@ -126,14 +125,6 @@ export function ApplicationEditor({
             />
           </label>
           <label>
-            Due date
-            <input
-              type="date"
-              value={draft.due}
-              onChange={(event) => set("due", event.target.value)}
-            />
-          </label>
-          <label>
             Monthly salary (MYR)
             <input
               inputMode="numeric"
@@ -143,14 +134,34 @@ export function ApplicationEditor({
               onChange={(event) => set("salary", event.target.value)}
             />
           </label>
-          <label className="form-wide">
-            Next action
-            <input
-              maxLength={120}
-              value={draft.nextAction}
-              onChange={(event) => set("nextAction", event.target.value)}
-            />
-          </label>
+          {!record && (
+            <>
+              <label>
+                First task (optional)
+                <input
+                  maxLength={120}
+                  value={initialTask.title}
+                  onChange={(event) =>
+                    setInitialTask({
+                      ...initialTask,
+                      title: event.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Task due date
+                <input
+                  type="date"
+                  disabled={!initialTask.title.trim()}
+                  value={initialTask.due}
+                  onChange={(event) =>
+                    setInitialTask({ ...initialTask, due: event.target.value })
+                  }
+                />
+              </label>
+            </>
+          )}
         </div>
         {error && (
           <p role="alert" className="form-error">
@@ -186,7 +197,9 @@ function DetailEntries({ entries }: { entries: Activity[] }) {
         <li key={`${entry.at}-${index}`}>
           <p>{entry.text}</p>
           <time dateTime={entry.at}>
-            {shortDate(entry.at)} · {time(entry.at)} MYT
+            <span>{shortDate(entry.at)}</span>
+            {" · "}
+            <span>{time(entry.at)} MYT</span>
           </time>
         </li>
       ))}
@@ -207,144 +220,241 @@ export function ApplicationDetail({
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [recordError, setRecordError] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const sections = ["Overview", "Activity", "Tasks", "Notes"] as const;
+  const [section, setSection] = useState<(typeof sections)[number]>("Overview");
+  const action = nextTask(record);
+  const state = record.archived
+    ? record.held
+      ? "Archived · On hold"
+      : "Archived"
+    : record.held
+      ? "On hold"
+      : "Active";
+  async function update(change: Parameters<Commit>[0], message: string) {
+    const ok = await commit(change, message);
+    setRecordError(!ok);
+    setAnnouncement(ok ? message : "");
+  }
   return (
     <Modal
       title={record.role}
-      description={`${record.company} · Fictional demo record`}
+      description={record.company}
       close={close}
-      kind="drawer"
+      kind="drawer record-drawer"
       closeLabel="Close application details"
     >
       <div className="detail-body">
         <div className="detail-lead">
-          <StageBadge stage={record.stage} />
-          {record.archived && <span className="subtext">Archived</span>}
+          <span className="record-kind">
+            Application <span aria-hidden="true">/</span> {state}
+          </span>
           {!record.archived && (
             <button type="button" className="button secondary" onClick={edit}>
-              <Pencil size={14} /> Edit application
+              <Pencil size={14} aria-hidden="true" /> Edit application
             </button>
           )}
         </div>
-        <dl className="record-facts">
-          <div>
-            <dt>
-              <MapPin size={14} /> Location
-            </dt>
-            <dd>{record.location || "Not set"}</dd>
-          </div>
-          <div>
-            <dt>Monthly salary</dt>
-            <dd>{salaryLabel(record.salary)}</dd>
-          </div>
-          <div>
-            <dt>
-              <CalendarDays size={14} /> Action due
-            </dt>
-            <dd>{record.due ? fullDate(record.due) : "Not set"}</dd>
-          </div>
-          <div>
-            <dt>Updated</dt>
-            <dd>
-              {dayKey(record.updated) === demoDate
-                ? "Demo day"
-                : shortDate(record.updated)}
-            </dd>
-          </div>
-        </dl>
-        {!record.archived && (
-          <label className="detail-stage">
-            Stage
-            <select
-              aria-label="Change application stage"
-              value={record.stage}
-              onChange={(event) => {
-                const stage = stages.find(
-                  (item) => item === event.target.value,
-                );
-                if (stage)
-                  void commit(
-                    { type: "stage", id: record.id, stage },
-                    `Stage changed to ${stage}.`,
-                  );
-              }}
+        <div
+          className="detail-views segmented"
+          role="group"
+          aria-label="Record sections"
+        >
+          {sections.map((item) => (
+            <button
+              type="button"
+              key={item}
+              aria-pressed={section === item}
+              onClick={() => setSection(item)}
             >
-              {stages.map((stage) => (
-                <option key={stage}>{stage}</option>
-              ))}
-            </select>
-          </label>
+              {item}
+            </button>
+          ))}
+        </div>
+        <span role="status" className="sr-only">
+          {announcement}
+        </span>
+        {recordError && (
+          <p role="alert" className="form-error">
+            Could not update this application. Try again.
+          </p>
         )}
-        <section className="detail-section">
-          <h3>Next action</h3>
-          <InlineAction record={record} commit={commit} />
-        </section>
-        <section className="detail-section">
-          <h3>
-            <FileText size={15} aria-hidden="true" /> Notes
-          </h3>
-          {record.notes.length > 0 ? (
-            <DetailEntries entries={record.notes} />
-          ) : (
-            <p className="subtext">No notes yet.</p>
-          )}
-          {!record.archived && (
-            <form
-              className="note-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (pending || !note.trim()) return;
-                setPending(true);
-                const ok = await commit(
-                  { type: "note", id: record.id, text: note },
-                  "Note added.",
-                );
-                if (ok) setNote("");
-                setError(!ok);
-                setPending(false);
-              }}
-            >
-              <label htmlFor="application-note">Add a note</label>
-              <textarea
-                id="application-note"
-                rows={3}
-                maxLength={1200}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-              {error && (
-                <p role="alert" className="form-error">
-                  Could not save this note.
+        {section === "Overview" && (
+          <>
+            <section className="detail-section" aria-label="Overview">
+              <h3>Properties</h3>
+              <dl className="record-facts">
+                <div>
+                  <dt>
+                    <label
+                      htmlFor={record.archived ? undefined : "detail-stage"}
+                    >
+                      Stage
+                    </label>
+                  </dt>
+                  <dd>
+                    {record.archived ? (
+                      <StageBadge stage={record.stage} />
+                    ) : (
+                      <select
+                        id="detail-stage"
+                        aria-label="Change application stage"
+                        value={record.stage}
+                        onChange={(event) => {
+                          const stage = stages.find(
+                            (item) => item === event.target.value,
+                          );
+                          if (stage)
+                            void update(
+                              { type: "stage", id: record.id, stage },
+                              `Stage changed to ${stage}.`,
+                            );
+                        }}
+                      >
+                        {stages.map((stage) => (
+                          <option key={stage}>{stage}</option>
+                        ))}
+                      </select>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Location</dt>
+                  <dd>{record.location || "Not set"}</dd>
+                </div>
+                <div>
+                  <dt>Monthly salary</dt>
+                  <dd>{salaryLabel(record.salary)}</dd>
+                </div>
+                <div>
+                  <dt>Updated</dt>
+                  <dd>
+                    <time dateTime={record.updated}>
+                      {shortDate(record.updated)}
+                    </time>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+            <section className="detail-section">
+              <h3>Next action</h3>
+              <InlineAction record={record} task={action} commit={commit} />
+              {action?.due && (
+                <p className="subtext">
+                  Due <time dateTime={action.due}>{shortDate(action.due)}</time>
                 </p>
               )}
+            </section>
+            <div className="detail-management">
+              {!record.archived && (
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() =>
+                    void update(
+                      { type: "hold", id: record.id, held: !record.held },
+                      record.held
+                        ? "Application resumed."
+                        : "Application put on hold.",
+                    )
+                  }
+                >
+                  {record.held ? (
+                    <Play size={14} aria-hidden="true" />
+                  ) : (
+                    <Pause size={14} aria-hidden="true" />
+                  )}
+                  {record.held ? "Resume application" : "Put on hold"}
+                </button>
+              )}
               <button
-                type="submit"
+                type="button"
                 className="button secondary"
-                disabled={!note.trim() || pending}
+                onClick={() =>
+                  void update(
+                    {
+                      type: record.archived ? "restore" : "archive",
+                      id: record.id,
+                    },
+                    record.archived
+                      ? "Application restored."
+                      : "Application archived. Restore it from the Archived view.",
+                  )
+                }
               >
-                {pending ? "Saving…" : "Save note"}
+                {record.archived ? (
+                  <RotateCcw size={14} aria-hidden="true" />
+                ) : (
+                  <Archive size={14} aria-hidden="true" />
+                )}
+                {record.archived
+                  ? "Restore application"
+                  : "Archive application"}
               </button>
-            </form>
-          )}
-        </section>
-        <section className="detail-section">
-          <h3>Activity</h3>
-          <DetailEntries entries={record.activity} />
-        </section>
-        <button
-          type="button"
-          className="button secondary"
-          onClick={() => {
-            void commit(
-              { type: record.archived ? "restore" : "archive", id: record.id },
-              record.archived
-                ? "Application restored."
-                : "Application archived. Restore it from the Archived view.",
-            );
-          }}
-        >
-          {record.archived ? <RotateCcw size={14} /> : <Archive size={14} />}
-          {record.archived ? "Restore application" : "Archive application"}
-        </button>
+            </div>
+          </>
+        )}
+        {section === "Tasks" && (
+          <ApplicationTasks record={record} commit={commit} />
+        )}
+        {section === "Notes" && (
+          <section className="detail-section">
+            <h3>Notes</h3>
+            {record.notes.length > 0 ? (
+              <DetailEntries entries={record.notes} />
+            ) : (
+              <p className="subtext">No notes yet.</p>
+            )}
+            {!record.archived && (
+              <form
+                className="note-form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (pending || !note.trim()) return;
+                  setPending(true);
+                  const ok = await commit(
+                    { type: "note", id: record.id, text: note },
+                    "Note added.",
+                  );
+                  if (ok) {
+                    setNote("");
+                    setAnnouncement("Note added.");
+                  }
+                  setError(!ok);
+                  setPending(false);
+                }}
+              >
+                <label htmlFor="application-note">Add a note</label>
+                <textarea
+                  id="application-note"
+                  rows={3}
+                  maxLength={1200}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                {error && (
+                  <p role="alert" className="form-error">
+                    Could not save this note.
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="button secondary"
+                  disabled={!note.trim() || pending}
+                >
+                  {pending ? "Saving…" : "Save note"}
+                </button>
+              </form>
+            )}
+          </section>
+        )}
+        {section === "Activity" && (
+          <section className="detail-section">
+            <h3>Activity</h3>
+            <DetailEntries entries={record.activity} />
+          </section>
+        )}
       </div>
     </Modal>
   );

@@ -1,12 +1,17 @@
 import type { Application, Draft, Workspace } from "./model";
 import { demoDate } from "./model";
 
-const seed: (Draft & { note: string; origin: string })[] = [
+const seed: (Draft & {
+  note: string;
+  origin: string;
+  nextAction: string;
+  due: string;
+})[] = [
   {
     company: "Sela Embun Studio",
     role: "Product Designer",
     location: "Kuala Lumpur · Hybrid",
-    stage: "Interview",
+    stage: "Interviewing",
     nextAction: "Review portfolio walkthrough",
     due: demoDate,
     salary: "8500",
@@ -28,7 +33,7 @@ const seed: (Draft & { note: string; origin: string })[] = [
     company: "Laman Pijar Analytics",
     role: "Data Analyst",
     location: "Cyberjaya · On-site",
-    stage: "Interview",
+    stage: "Screening",
     nextAction: "Confirm technical screen",
     due: demoDate,
     salary: "7400",
@@ -39,7 +44,7 @@ const seed: (Draft & { note: string; origin: string })[] = [
     company: "Nira Pesisir Labs",
     role: "UX Researcher",
     location: "George Town · Hybrid",
-    stage: "Offer",
+    stage: "Offered",
     nextAction: "Review offer terms",
     due: "2026-12-11",
     salary: "8100",
@@ -50,12 +55,12 @@ const seed: (Draft & { note: string; origin: string })[] = [
     company: "Teras Mendung Works",
     role: "Design Systems Lead",
     location: "Shah Alam · Remote",
-    stage: "Wishlist",
+    stage: "Interested",
     nextAction: "Tailor case study summary",
     due: "2026-12-14",
     salary: "12000",
     note: "Prioritise work with design token adoption and cross-team governance.",
-    origin: "Added to wishlist",
+    origin: "Added to applications",
   },
   {
     company: "Lintas Damar Digital",
@@ -72,25 +77,52 @@ const seed: (Draft & { note: string; origin: string })[] = [
     company: "Ruang Bayang Commerce",
     role: "Product Operations Associate",
     location: "Subang Jaya · On-site",
-    stage: "Closed",
+    stage: "Withdrawn",
     nextAction: "",
     due: "",
     salary: "6200",
     note: "Pause here. The role required more travel than expected.",
-    origin: "Application closed",
+    origin: "Application withdrawn",
   },
 ];
-const records: Application[] = seed.map(({ note, origin, ...draft }, i) => {
-  const at = `2026-12-${String(9 - i).padStart(2, "0")}T15:00:00+08:00`;
-  return {
-    ...draft,
-    id: `r${i + 1}`,
-    updated: at,
-    archived: false,
-    notes: [{ text: note, at }],
-    activity: [{ text: origin, at }],
-  };
-});
+const records: Application[] = seed.map(
+  ({ note, origin, nextAction, due, ...draft }, i) => {
+    const at = `2026-12-${String(9 - i).padStart(2, "0")}T15:00:00+08:00`;
+    return {
+      ...draft,
+      id: `r${i + 1}`,
+      updated: at,
+      archived: false,
+      held: i === 5,
+      tasks: [
+        ...(nextAction
+          ? [
+              {
+                id: `seed-${i + 1}`,
+                title: nextAction,
+                due,
+                priority: "normal" as const,
+                completed: false,
+              },
+            ]
+          : []),
+        ...(i === 0
+          ? [
+              {
+                id: "seed-1b",
+                title: "Gather panel questions",
+                due: "",
+                priority: "low" as const,
+                completed: false,
+              },
+            ]
+          : []),
+      ],
+      notes: [{ text: note, at }],
+      activity: [{ text: origin, at }],
+    };
+  },
+);
 export const fixtures: Workspace = {
   records,
   inbox: [
@@ -100,10 +132,10 @@ export const fixtures: Workspace = {
       company: "Laman Pijar Analytics",
       subject: "Technical screen: please confirm",
       excerpt:
-        "We have reserved a slot for your analyst screen. Could you let us know whether Friday morning works for you?",
+        "Could you join a technical screen on 10 December at 15:00 MYT? Please let us know whether that time works for you.",
       received: "2026-12-10T08:40:00+08:00",
       suggestion:
-        "Possible interview scheduling thread. Check the role and company before linking.",
+        "Link the proposed technical screen to the Data Analyst application. This won’t confirm the interview.",
       suggestedRecordId: "r3",
       status: "Pending",
     },
@@ -116,7 +148,7 @@ export const fixtures: Workspace = {
         "The panel would like to hear about one project in depth. A short walkthrough and notes on your process will be enough.",
       received: "2026-12-09T16:20:00+08:00",
       suggestion:
-        "Possible interview preparation note. The source mentions a portfolio walkthrough.",
+        "Link the portfolio interview brief to the Product Designer application.",
       suggestedRecordId: "r1",
       status: "Pending",
     },
@@ -129,7 +161,7 @@ export const fixtures: Workspace = {
         "The offer summary is ready for your review. Please flag any questions about working arrangements by Friday.",
       received: "2026-12-09T12:00:00+08:00",
       suggestion:
-        "Possible offer correspondence. No stage or next action changes automatically.",
+        "Link the offer summary to the UX Researcher application. Its stage and tasks won’t change.",
       suggestedRecordId: "r4",
       status: "Pending",
     },
@@ -139,6 +171,7 @@ export const fixtures: Workspace = {
       id: "e1",
       recordId: "r1",
       title: "Portfolio interview",
+      status: "Confirmed",
       company: "Sela Embun Studio",
       starts: `${demoDate}T10:30:00+08:00`,
       ends: `${demoDate}T11:15:00+08:00`,
@@ -147,11 +180,12 @@ export const fixtures: Workspace = {
     {
       id: "e2",
       recordId: "r3",
-      title: "Technical screen prep",
+      title: "Technical screen",
+      status: "Proposed",
       company: "Laman Pijar Analytics",
       starts: `${demoDate}T15:00:00+08:00`,
       ends: `${demoDate}T15:30:00+08:00`,
-      body: "Personal preparation block. The actual interview time is not confirmed.",
+      body: "Tentative interview slot. The recruiter is waiting for a reply.",
     },
     {
       id: "e3",

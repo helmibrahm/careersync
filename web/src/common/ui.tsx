@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, Pencil, X } from "lucide-react";
 import { useRef, useState } from "react";
-import type { Application, Change, Stage } from "../repositories/model";
+import { nextTask } from "../repositories/model";
+import type { Application, Change, Stage, Task } from "../repositories/model";
 export type Commit = (change: Change, success: string) => Promise<boolean>;
 export type OpenRecord = (id: string) => void;
 export type OpenEvent = (id: string) => void;
@@ -22,9 +23,9 @@ export function StageBadge({ stage }: { stage: Stage }) {
   return (
     <Badge
       tone={
-        stage === "Interview" || stage === "Offer"
+        ["Interviewing", "Offered", "Accepted"].includes(stage)
           ? "sage"
-          : stage === "Wishlist"
+          : stage === "Assessment"
             ? "amber"
             : "neutral"
       }
@@ -73,25 +74,35 @@ export function OpenRecordButton({
 export function InlineAction({
   record,
   commit,
+  task = nextTask(record),
   onTriggerRemoved,
 }: {
   record: Application;
   commit: Commit;
+  task?: Task;
   onTriggerRemoved?: () => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{
+    task: Task | undefined;
+    title: string;
+    label: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const button = useRef<HTMLButtonElement>(null);
-  const end = () => {
+  const end = (message?: string) => {
     setDraft(null);
-    setError(false);
+    setError(message);
     requestAnimationFrame(() => {
       if (button.current?.isConnected) button.current.focus();
       else onTriggerRemoved?.();
     });
   };
-  if (record.archived) return <span>{record.nextAction || "—"}</span>;
+  const label =
+    task && task.id !== nextTask(record)?.id
+      ? `Task: ${task.title}`
+      : `Next action for ${record.role}`;
+  if (record.archived) return <span>{task?.title || "—"}</span>;
   return (
     <div className="inline-action">
       <button
@@ -99,26 +110,70 @@ export function InlineAction({
         hidden={draft !== null}
         ref={button}
         className="inline-trigger"
-        aria-label={`Edit next action for ${record.role}`}
-        onClick={() => setDraft(record.nextAction)}
+        aria-label={
+          task
+            ? `Edit ${label[0].toLowerCase()}${label.slice(1)}`
+            : `Add a task for ${record.role}`
+        }
+        title={task ? "Edit this action" : "Add a task"}
+        onClick={() => {
+          setError(undefined);
+          setDraft({ task, title: task?.title ?? "", label });
+        }}
       >
-        <span>{record.nextAction || "Set next action"}</span>
+        <span>{task?.title || "Add a task"}</span>
         <Pencil size={13} aria-hidden="true" />
       </button>
       {draft !== null && (
         <form
           className="inline-form"
+          data-inline-editor
           onSubmit={async (event) => {
             event.preventDefault();
             if (busy) return;
+            const original = draft.task;
+            if (
+              task?.id !== original?.id ||
+              task?.title !== original?.title ||
+              task?.due !== original?.due ||
+              task?.priority !== original?.priority ||
+              task?.completed
+            ) {
+              end(
+                "The action changed. Open it again to edit the current action.",
+              );
+              return;
+            }
             setBusy(true);
-            const ok = await commit(
-              { type: "action", id: record.id, nextAction: draft },
-              "Next action saved.",
-            );
+            const title = draft.title.trim();
+            const ok = title
+              ? await commit(
+                  {
+                    type: "task-save",
+                    id: record.id,
+                    taskId: original?.id,
+                    draft: {
+                      title,
+                      due: original?.due ?? "",
+                      priority: original?.priority ?? "normal",
+                    },
+                  },
+                  "Next action saved.",
+                )
+              : original
+                ? await commit(
+                    {
+                      type: "task-status",
+                      id: record.id,
+                      taskId: original.id,
+                      completed: true,
+                    },
+                    "Task completed.",
+                  )
+                : true;
             setBusy(false);
             if (ok) end();
-            else setError(true);
+            else setError("Could not save this action.");
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && !busy) {
@@ -128,12 +183,20 @@ export function InlineAction({
           }}
         >
           <input
-            aria-label={`Next action for ${record.role}`}
-            value={draft}
+            aria-label={draft.label}
+            aria-description={
+              draft.task
+                ? "Saving an empty action completes the task."
+                : undefined
+            }
+            placeholder={draft.task ? "Clear to complete" : "Task name"}
+            value={draft.title}
             maxLength={120}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) =>
+              setDraft({ ...draft, title: event.target.value })
+            }
             autoFocus
-            aria-invalid={error || undefined}
+            aria-invalid={Boolean(error) || undefined}
           />
           <button
             type="submit"
@@ -148,12 +211,16 @@ export function InlineAction({
             className="icon-button"
             disabled={busy}
             aria-label="Cancel next action"
-            onClick={end}
+            onClick={() => end()}
           >
             <X size={15} />
           </button>
-          {error && <span role="alert">Could not save this action.</span>}
         </form>
+      )}
+      {error && (
+        <span className="inline-error" role="alert">
+          {error}
+        </span>
       )}
     </div>
   );

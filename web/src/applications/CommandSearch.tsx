@@ -31,8 +31,8 @@ export function CommandSearch({
   const results: Result[] = [
     ...pages.map((page): Result => ({
       id: page.id,
-      title: page.name,
-      detail: "Page",
+      title: page.id === "pipeline" ? "Applications · Pipeline" : page.name,
+      detail: page.id === "pipeline" ? "View" : "Page",
       keywords: page.search,
       type: "Page",
       choose: () => navigate(page.id),
@@ -64,7 +64,7 @@ export function CommandSearch({
   }, [active, id]);
   return (
     <Modal
-      title="Search"
+      title="Command search"
       description="Jump to a page or open an application record."
       close={close}
       kind="command-modal"

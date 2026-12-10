@@ -1,8 +1,15 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
 import { fixtures } from "./fixtures";
-import { demoClock, stages } from "./model";
-import type { Application, Change, Draft, Workspace } from "./model";
+import { demoClock, priorities, stages } from "./model";
+import type {
+  Application,
+  Change,
+  Draft,
+  Task,
+  TaskDraft,
+  Workspace,
+} from "./model";
 
 type Failure = { message: string };
 type Adapter = { snapshot: Workspace; sequence: number };
@@ -16,7 +23,7 @@ function validateDraft(draft: Draft): Draft {
     company: draft.company.trim(),
     role: draft.role.trim(),
     location: draft.location.trim(),
-    nextAction: draft.nextAction.trim(),
+
     salary: draft.salary.trim(),
   };
   if (!trimmed.company || !trimmed.role)
@@ -27,14 +34,21 @@ function validateDraft(draft: Draft): Draft {
     (!/^\d{1,8}$/.test(trimmed.salary) || Number(trimmed.salary) < 1)
   )
     fail("Enter a positive whole monthly salary in MYR.");
+  return trimmed;
+}
+
+function validateTask({ title, due, priority }: TaskDraft): TaskDraft {
+  if (!title.trim() || title.trim().length > 120)
+    fail("Enter a task name up to 120 characters.");
+  if (!priorities.includes(priority)) fail("Choose a valid priority.");
   if (
-    trimmed.due &&
-    (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed.due) ||
-      Number.isNaN(Date.parse(trimmed.due)) ||
-      new Date(trimmed.due).toISOString().slice(0, 10) !== trimmed.due)
+    due &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(due) ||
+      Number.isNaN(Date.parse(due)) ||
+      new Date(due).toISOString().slice(0, 10) !== due)
   )
     fail("Enter a valid due date.");
-  return trimmed;
+  return { title: title.trim(), due, priority };
 }
 
 function modify(adapter: Adapter, change: Change): Workspace {
@@ -82,11 +96,22 @@ function modify(adapter: Adapter, change: Change): Workspace {
     };
   }
   if (change.type === "save" && !change.id) {
+    const tasks: Task[] = change.initialTask
+      ? [
+          {
+            ...validateTask(change.initialTask),
+            id: `task-${adapter.sequence + 1}`,
+            completed: false,
+          },
+        ]
+      : [];
     const record: Application = {
       ...validateDraft(change.draft),
       id: `local-${adapter.sequence + 1}`,
       updated: at,
       archived: false,
+      held: false,
+      tasks,
       notes: [],
       activity: [entry("Application added")],
     };
@@ -118,14 +143,46 @@ function modify(adapter: Adapter, change: Change): Workspace {
           `Stage changed to ${change.stage}`,
         );
       break;
-    case "action": {
-      const nextAction = change.nextAction.trim();
-      if (nextAction !== record.nextAction)
+    case "hold":
+      if (record.held !== change.held)
         updated = update(
           record,
-          { nextAction },
-          nextAction ? "Next action updated" : "Next action cleared",
+          { held: change.held },
+          change.held ? "Application put on hold" : "Application resumed",
         );
+      break;
+    case "task-save": {
+      const draft = validateTask(change.draft);
+      const previous = record.tasks.find((task) => task.id === change.taskId);
+      if (change.taskId && !previous) return fail("Task not found.");
+      const tasks = previous
+        ? record.tasks.map((task) =>
+            task === previous ? { ...task, ...draft } : task,
+          )
+        : [
+            ...record.tasks,
+            { ...draft, id: `task-${adapter.sequence + 1}`, completed: false },
+          ];
+      updated = update(
+        record,
+        { tasks },
+        `${previous ? "Task updated" : "Task added"}: ${draft.title}`,
+      );
+      break;
+    }
+    case "task-status": {
+      const previous = record.tasks.find((task) => task.id === change.taskId);
+      if (!previous) return fail("Task not found.");
+      if (previous.completed !== change.completed) {
+        const tasks = record.tasks.map((task) =>
+          task === previous ? { ...task, completed: change.completed } : task,
+        );
+        updated = update(
+          record,
+          { tasks },
+          `${change.completed ? "Task completed" : "Task reopened"}: ${previous.title}`,
+        );
+      }
       break;
     }
     case "archive":
