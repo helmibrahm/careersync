@@ -1,0 +1,13 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+artifacts/
+coverage/
+*.local
+.env
+.env.*
+*.session
+*.session-*
+*.sqlite*
+*.log
