@@ -11,3 +11,11 @@ coverage/
 *.session-*
 *.sqlite*
 *.log
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/
+portfolio-progress.md

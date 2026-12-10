@@ -31,6 +31,10 @@ The local final set is under `web/artifacts/phase-0.1-final/` (ignored by Git). 
 | Calendar | `calendar-1440x900.png`, `calendar-1920x1080.png`, `calendar-390x844.png` |
 | Integrations | `integrations-1440x900.png` |
 
+## Public alpha packaging
+
+The initial public alpha preserves the Phase 0.1 interface and fixture behavior. The README includes [Today](screenshots/today.png) and [Pipeline](screenshots/pipeline.png) captures from the synthetic suite; the remaining test captures are local artifacts. The frontend workflow checks formatting, lint, strict types, unit/component tests, the production build and Chromium browser regressions on Ubuntu. The next approved direction is a manual CRM foundation, beginning with a persisted application and follow-up plus an independent stage transition. This is a direction, not an authorization to implement Phase 1.
+
 ## Limits and next approval
 
 The in-memory fixture adapter resets on reload. Only non-sensitive display preferences persist. No real records, backend datastore, login, provider calls, hosted CI or deployment were exercised. Deferred: mobile Smart Inbox message reading, advanced calendar views, undo after task completion, and additional accessibility and interaction polish.
