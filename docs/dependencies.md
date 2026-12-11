@@ -2,7 +2,7 @@
 
 ## Phase 1.1 backend
 
-Runtime: Python 3.14.9, FastAPI 0.166.0, Pydantic 2.14.4, SQLAlchemy 2.0.59, Alembic 1.20.1, psycopg 3.3.10 and Uvicorn 0.56.0. Runtime and development wheel sets, including transitives, are pinned with PyPI release hashes in `backend/requirements.lock` and `backend/requirements-dev.lock`. Compose pins the Python and PostgreSQL 18.7 images by manifest digest. Verify hashes with `pip install --require-hashes`; re-resolve and audit deliberately when upgrading. Local PostgreSQL verification used a native, isolated 18.7 cluster when the Docker Desktop daemon was unavailable. The Linux image build and container health/restart remain separate gates.
+Runtime: Python 3.14.9, FastAPI 0.166.0, Pydantic 2.14.4, SQLAlchemy 2.0.59, Alembic 1.20.1, psycopg 3.3.10 and Uvicorn 0.56.0. Runtime and development wheel sets, including transitives, are pinned with PyPI release hashes in `backend/requirements.lock` and `backend/requirements-dev.lock`. Compose pins the Python and PostgreSQL 18.7 images by manifest digest. Verify hashes with `pip install --require-hashes`; re-resolve and audit deliberately when upgrading. The native PostgreSQL 18.7 run was followed by a successful Docker Desktop acceptance run: the pinned Linux image built, both services became healthy, and API read-back matched after restarting both containers with the same named volume.
 
 ## Phase 0 frontend
 

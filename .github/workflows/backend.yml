@@ -33,20 +33,28 @@ jobs:
           docker compose up -d --wait api
       - name: Run backend checks against the migrated PostgreSQL database
         run: |
-          docker compose run --rm -T -v "$PWD/backend:/checks:ro" api sh -ec '
-            python -m venv /tmp/checks
-            /tmp/checks/bin/pip install --no-cache-dir --require-hashes -r /checks/requirements-dev.lock
-            /tmp/checks/bin/pip check
+          # The service's /tmp is noexec. Only the disposable test runner needs executable wheels.
+          docker compose -f compose.yaml -f - run --rm -T -v "$PWD/backend:/checks:ro" api sh -ec '
+            export HOME=/tmp
+            python -m venv /ci-tools/venv
+            python=/ci-tools/venv/bin/python
+            "$python" -m pip install --no-cache-dir --require-hashes -r /checks/requirements-dev.lock
+            "$python" -m pip check
             cd /checks
             export PYTHONPATH=/checks/src
-            export CAREERSYNC_TEST_DATABASE_URL=$(/tmp/checks/bin/python -c "from careersync.config import database_url; print(database_url().render_as_string(hide_password=False))")
-            python=/tmp/checks/bin/python
+            export CAREERSYNC_TEST_DATABASE_URL=$("$python" -c "from careersync.config import database_url; print(database_url().render_as_string(hide_password=False))")
             "$python" -m ruff check --no-cache .
             "$python" -m ruff format --no-cache --check .
             "$python" -m mypy --cache-dir /tmp/mypy
             "$python" -m pytest -q -p no:cacheprovider
-            "$python" -m pip_audit --require-hashes -r requirements-dev.lock --progress-spinner off
-          '
+            TMPDIR=/ci-tools "$python" -m pip_audit --require-hashes -r requirements-dev.lock --progress-spinner off
+          ' <<'COMPOSE_OVERRIDE'
+          services:
+            api:
+              mem_limit: 768m
+              tmpfs:
+                - /ci-tools:exec,nosuid,nodev,size=384m,mode=1777
+          COMPOSE_OVERRIDE
       - name: Exercise the real CRM in Chromium
         working-directory: web
         env:
