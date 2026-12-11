@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -35,7 +36,7 @@ const ApplicationsWorkspace = lazy(async () => ({
     .ApplicationsWorkspace,
 }));
 
-function WorkspaceApp() {
+function WorkspaceApp({ local }: { local: boolean }) {
   const [page, setPage] = useState(getPage);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -44,15 +45,26 @@ function WorkspaceApp() {
     error: false,
     seq: 0,
   });
-  const { data, isError, refetch } = useWorkspaceQuery();
+  const { data, isError, isFetching, refetch } = useWorkspaceQuery();
   const [change] = useChangeMutation({ selectFromResult: () => ({}) });
+  const canWrite = useRef(!local);
+  useLayoutEffect(() => {
+    // Keep the commit callback stable: table cell definitions retain open drafts.
+    canWrite.current = !local || Boolean(data && !isError && !isFetching);
+  }, [data, isError, isFetching, local]);
   const commit = useCallback<Commit>(
     async (command, success) => {
       try {
-        await change(command).unwrap();
+        if (!canWrite.current)
+          throw new Error(
+            "Wait for the local workspace to refresh before making changes.",
+          );
+        const result = await change(command).unwrap();
         setFeedback((item) => ({
-          message: success,
-          error: false,
+          message: result.refreshFailed
+            ? "Saved to the database. Refresh the workspace to see the change."
+            : success,
+          error: result.refreshFailed,
           seq: item.seq + 1,
         }));
         return true;
@@ -169,10 +181,17 @@ function WorkspaceApp() {
       search={() => begin({ kind: "search" })}
       create={create}
       feedback={feedback}
+      local={local}
     >
-      {isError ? (
+      {isError && (
         <div className="empty" role="alert">
-          <p>The demo workspace could not load.</p>
+          <p>
+            {data
+              ? "Showing the last loaded records. Refresh before making changes."
+              : local
+                ? "The local database workspace could not load. Check the backend and retry."
+                : "The demo workspace could not load."}
+          </p>
           <button
             type="button"
             className="button secondary"
@@ -183,10 +202,15 @@ function WorkspaceApp() {
             Try again
           </button>
         </div>
-      ) : !data ? (
-        <p role="status" className="empty">
-          Loading demo workspace…
-        </p>
+      )}
+      {!data ? (
+        !isError && (
+          <p role="status" className="empty">
+            {local
+              ? "Loading local database workspace…"
+              : "Loading demo workspace…"}
+          </p>
+        )
       ) : (
         <>
           {page === "today" && (
@@ -215,13 +239,21 @@ function WorkspaceApp() {
               />
             </Suspense>
           )}
-          {page === "inbox" && (
+          {local &&
+            (page === "inbox" ||
+              page === "calendar" ||
+              page === "integrations") && (
+              <p className="empty">
+                Provider features are unavailable in local database mode.
+              </p>
+            )}
+          {!local && page === "inbox" && (
             <SmartInbox workspace={data} open={openRecord} commit={commit} />
           )}
-          {page === "calendar" && (
+          {!local && page === "calendar" && (
             <Calendar events={data.events} open={openEvent} />
           )}
-          {page === "integrations" && <Integrations />}
+          {!local && page === "integrations" && <Integrations />}
         </>
       )}
       {overlay?.kind === "search" && (
@@ -251,6 +283,7 @@ function WorkspaceApp() {
       {(overlay?.kind === "new" || (overlay?.kind === "edit" && record)) && (
         <ApplicationEditor
           key={record?.id ?? "new"}
+          local={local}
           record={record}
           close={close}
           commit={commit}
@@ -268,10 +301,15 @@ function WorkspaceApp() {
 }
 
 export function CareerSync() {
-  const [store] = useState(makeStore);
+  const [local] = useState(
+    () =>
+      import.meta.env.DEV &&
+      new URLSearchParams(window.location.search).get("mode") === "local",
+  );
+  const [store] = useState(() => makeStore(local ? "local" : "demo"));
   return (
     <Provider store={store}>
-      <WorkspaceApp />
+      <WorkspaceApp local={local} />
     </Provider>
   );
 }

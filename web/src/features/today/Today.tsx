@@ -24,13 +24,22 @@ export function Today({
 }) {
   const queueHeading = useRef<HTMLHeadingElement>(null);
   const active = workspace.records.filter((record) => !record.archived);
-  const queue = active
-    .flatMap((record) =>
-      record.tasks
-        .filter((task) => !task.completed && task.due && task.due <= demoDate)
-        .map((task) => ({ record, task })),
-    )
-    .sort((a, b) => compareTasks(a.task, b.task));
+  const worklist = workspace.localToday;
+  const date = worklist?.date ?? demoDate;
+  const queue = (
+    worklist
+      ? worklist.queue.flatMap(({ recordId, task }) => {
+          const record = active.find((row) => row.id === recordId);
+          return record ? [{ record, task }] : [];
+        })
+      : active.flatMap((record) =>
+          record.tasks
+            .filter(
+              (task) => !task.completed && task.due && task.due <= demoDate,
+            )
+            .map((task) => ({ record, task })),
+        )
+  ).sort((a, b) => compareTasks(a.task, b.task));
   const agenda = workspace.events
     .filter((event) => dayKey(event.starts) === demoDate)
     .sort((a, b) => a.starts.localeCompare(b.starts));
@@ -55,8 +64,10 @@ export function Today({
         description="Follow up, prepare for interviews, and see what changed."
         action={
           <span className="date-chip">
-            {fullDate(demoDate)}{" "}
-            <span className="date-chip-demo">· Demo date</span>
+            {fullDate(date)}{" "}
+            <span className="date-chip-demo">
+              {worklist ? "· Local database" : "· Demo date"}
+            </span>
           </span>
         }
       />
@@ -121,7 +132,9 @@ export function Today({
                     <div className="queue-end">
                       <time className="due" dateTime={task.due}>
                         <Clock size={13} aria-hidden="true" />
-                        {task.due === demoDate ? "Today" : shortDate(task.due)}
+                        {task.due === date
+                          ? "Today"
+                          : `${shortDate(task.due)}${task.due.slice(0, 4) === date.slice(0, 4) ? "" : ` ${task.due.slice(0, 4)}`}`}
                       </time>
                       <button
                         className="icon-button task-complete"
@@ -136,6 +149,7 @@ export function Today({
                                 type: "task-status",
                                 id: record.id,
                                 taskId: task.id,
+                                version: task.version,
                                 completed: true,
                               },
                               "Task completed.",
@@ -163,41 +177,46 @@ export function Today({
           </div>
         </section>
         <div className="today-side">
-          <section className="worklist" aria-labelledby="agenda-heading">
-            <div className="section-heading">
-              <h2 id="agenda-heading">Local agenda</h2>
-              <p>Kuala Lumpur time · MYT</p>
-            </div>
-            <ul className="agenda-list">
-              {agenda.map((event) => (
-                <li key={event.id}>
-                  <button type="button" onClick={() => openEvent(event.id)}>
-                    <time dateTime={event.starts}>{time(event.starts)}</time>
-                    <span>
-                      <strong>{event.title}</strong>
-                      <small>
-                        {event.company}
-                        {event.status && <> · {event.status}</>}
-                      </small>
-                    </span>
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {!agenda.length && (
-              <p className="empty">Nothing scheduled on the demo date.</p>
-            )}
-            <div className="panel-foot">
-              <a href="#calendar" className="text-link">
-                Open calendar <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            </div>
-          </section>
+          {!worklist && (
+            <section className="worklist" aria-labelledby="agenda-heading">
+              <div className="section-heading">
+                <h2 id="agenda-heading">Local agenda</h2>
+                <p>Kuala Lumpur time · MYT</p>
+              </div>
+              <ul className="agenda-list">
+                {agenda.map((event) => (
+                  <li key={event.id}>
+                    <button type="button" onClick={() => openEvent(event.id)}>
+                      <time dateTime={event.starts}>{time(event.starts)}</time>
+                      <span>
+                        <strong>{event.title}</strong>
+                        <small>
+                          {event.company}
+                          {event.status && <> · {event.status}</>}
+                        </small>
+                      </span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!agenda.length && (
+                <p className="empty">Nothing scheduled on the demo date.</p>
+              )}
+              <div className="panel-foot">
+                <a href="#calendar" className="text-link">
+                  Open calendar <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </div>
+            </section>
+          )}
           <section className="worklist" aria-labelledby="activity-heading">
             <div className="section-heading">
               <h2 id="activity-heading">Recent activity</h2>
             </div>
+            {worklist && !activity.length && (
+              <p className="empty">No activity yet.</p>
+            )}
             <ul className="activity-list">
               {activity.map((item) => (
                 <li key={item.key}>
@@ -214,7 +233,9 @@ export function Today({
           </section>
         </div>
         <p className="today-demo-note">
-          Sample data only.{" "}
+          {worklist
+            ? "Local database · fictional records only."
+            : "Sample data only."}{" "}
           <a href="#integrations" className="text-link">
             No live connections <ArrowUpRight size={14} aria-hidden="true" />
           </a>

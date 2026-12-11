@@ -19,3 +19,8 @@ coverage/
 credentials.json
 secrets/
 portfolio-progress.md
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

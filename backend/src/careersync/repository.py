@@ -1,0 +1,75 @@
+from uuid import UUID
+
+from sqlalchemy import select, tuple_
+from sqlalchemy.orm import Session, joinedload
+
+from .models import Application, ApplicationEvent, Company, Task
+
+
+class CRMRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def company(self, id: UUID) -> Company | None:
+        return self.session.get(Company, id)
+
+    def application(self, id: UUID, *, lock: bool = False) -> Application | None:
+        query = select(Application).where(Application.id == id)
+        if lock:
+            return self.session.scalar(query.with_for_update(of=Application))
+        # The strong ETag and all embedded tasks must come from the same statement snapshot.
+        return (
+            self.session.scalars(query.options(joinedload(Application.tasks)))
+            .unique()
+            .one_or_none()
+        )
+
+    def task(self, application_id: UUID, task_id: UUID) -> Task | None:
+        return self.session.scalar(
+            select(Task).where(
+                Task.application_id == application_id, Task.id == task_id
+            )
+        )
+
+    def applications(self, cursor: UUID | None, limit: int) -> list[Application]:
+        query = select(Application).order_by(Application.id).limit(limit + 1)
+        if cursor is not None:
+            query = query.where(Application.id > cursor)
+        return list(
+            self.session.scalars(query.options(joinedload(Application.tasks))).unique()
+        )
+
+    def history(
+        self, application_id: UUID, cursor: UUID | None, limit: int
+    ) -> list[ApplicationEvent] | None:
+        query = select(ApplicationEvent).where(
+            ApplicationEvent.application_id == application_id
+        )
+        if cursor is not None:
+            anchor = self.session.get(ApplicationEvent, cursor)
+            if anchor is None or anchor.application_id != application_id:
+                return None
+            query = query.where(
+                tuple_(ApplicationEvent.occurred_at, ApplicationEvent.id)
+                < (anchor.occurred_at, anchor.id)
+            )
+        return list(
+            self.session.scalars(
+                query.order_by(
+                    ApplicationEvent.occurred_at.desc(), ApplicationEvent.id.desc()
+                ).limit(limit + 1)
+            )
+        )
+
+    def worklist(self) -> list[Task]:
+        return list(
+            self.session.scalars(
+                select(Task)
+                .join(Task.application)
+                .where(
+                    Application.archived.is_(False),
+                    Task.completed_at.is_(None),
+                    Task.due_date.is_not(None) | Task.due_at.is_not(None),
+                )
+            )
+        )

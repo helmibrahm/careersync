@@ -19,11 +19,14 @@ export function ApplicationEditor({
   record,
   close,
   commit,
+  local = false,
 }: {
+  local?: boolean;
   record?: Application;
   close: () => void;
   commit: Commit;
 }) {
+  const [version] = useState(record?.version);
   const [draft, setDraft] = useState<Draft>(() =>
     record
       ? {
@@ -49,7 +52,11 @@ export function ApplicationEditor({
   return (
     <Modal
       title={record ? "Edit application" : "New application"}
-      description="Changes are local to this fictional demo session."
+      description={
+        local
+          ? "Changes are saved to the local database. Use fictional records only."
+          : "Changes are local to this fictional demo session."
+      }
       close={() => {
         if (!busy) close();
       }}
@@ -70,6 +77,7 @@ export function ApplicationEditor({
               {
                 type: "save",
                 id: record?.id,
+                version,
                 draft,
                 initialTask:
                   !record && initialTask.title.trim() ? initialTask : undefined,
@@ -404,9 +412,13 @@ export function ApplicationDetail({
             {record.notes.length > 0 ? (
               <DetailEntries entries={record.notes} />
             ) : (
-              <p className="subtext">No notes yet.</p>
+              <p className="subtext">
+                {record.version === undefined
+                  ? "No notes yet."
+                  : "Notes are not available in local database mode yet."}
+              </p>
             )}
-            {!record.archived && (
+            {!record.archived && record.version === undefined && (
               <form
                 className="note-form"
                 onSubmit={async (event) => {
