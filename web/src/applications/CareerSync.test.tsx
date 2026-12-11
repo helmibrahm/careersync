@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { CareerSync } from "./CareerSync";
 
 let reset: () => void;
@@ -15,6 +15,7 @@ afterEach(() => {
   cleanup();
   reset?.();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 function start() {
   const hash = window.location.hash;
@@ -24,6 +25,68 @@ function start() {
   render(<CareerSync />);
   return userEvent.setup();
 }
+
+it("does not resubmit a committed create while the refresh retry is pending", async () => {
+  let writes = 0;
+  let retry = false;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, request: RequestInit) => {
+      if (request.method === "POST") {
+        writes++;
+        return Response.json({}, { status: 201 });
+      }
+      if (writes > 0 && !retry) throw new Error("read failed");
+      if (retry) await gate;
+      return Response.json(
+        url.endsWith("/today")
+          ? { date: "2026-12-12", time_zone: "UTC", overdue: [], today: [] }
+          : { items: [], next_cursor: null },
+      );
+    }),
+  );
+  const original =
+    window.location.pathname + window.location.search + window.location.hash;
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}?mode=local`,
+  );
+  reset = () => window.history.replaceState(null, "", original);
+  render(<CareerSync />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "Today" });
+  async function save() {
+    await user.click(screen.getByRole("button", { name: "New application" }));
+    const dialog = within(
+      screen.getByRole("dialog", { name: "New application" }),
+    );
+    await user.type(
+      dialog.getByLabelText("Company"),
+      "Paper Lantern Fictional",
+    );
+    await user.type(dialog.getByLabelText("Role"), "Synthetic Tester");
+    await user.click(
+      dialog.getByRole("button", { name: "Create application" }),
+    );
+  }
+  try {
+    await save();
+    const retryButton = await screen.findByRole("button", {
+      name: "Try again",
+    });
+    retry = true;
+    await user.click(retryButton);
+    await save();
+    expect(writes).toBe(1);
+  } finally {
+    release();
+  }
+});
 
 it("archives and restores a record through the Applications row menu", async () => {
   const user = start();

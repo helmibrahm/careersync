@@ -1,0 +1,83 @@
+name: Local CRM validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  crm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+      - name: Start isolated PostgreSQL and build API
+        shell: bash
+        run: |
+          printf 'CAREERSYNC_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+          docker compose config --quiet
+          docker compose up -d --wait db
+          docker compose build api
+          docker compose run --rm api python -m alembic upgrade head
+          docker compose run --rm api python -m alembic check
+          docker compose up -d --wait api
+      - name: Run backend checks against the migrated PostgreSQL database
+        run: |
+          docker compose run --rm -T -v "$PWD/backend:/checks:ro" api sh -ec '
+            python -m venv /tmp/checks
+            /tmp/checks/bin/pip install --no-cache-dir --require-hashes -r /checks/requirements-dev.lock
+            /tmp/checks/bin/pip check
+            cd /checks
+            export PYTHONPATH=/checks/src
+            export CAREERSYNC_TEST_DATABASE_URL=$(/tmp/checks/bin/python -c "from careersync.config import database_url; print(database_url().render_as_string(hide_password=False))")
+            python=/tmp/checks/bin/python
+            "$python" -m ruff check --no-cache .
+            "$python" -m ruff format --no-cache --check .
+            "$python" -m mypy --cache-dir /tmp/mypy
+            "$python" -m pytest -q -p no:cacheprovider
+            "$python" -m pip_audit --require-hashes -r requirements-dev.lock --progress-spinner off
+          '
+      - name: Exercise the real CRM in Chromium
+        working-directory: web
+        env:
+          CAREERSYNC_LOCAL_E2E: '1'
+        run: |
+          npm ci --ignore-scripts --engine-strict --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          npm run test:e2e -- e2e/local-crm.spec.ts
+      - name: Verify persisted CRM records after container restart
+        shell: bash
+        run: |
+          snapshot() {
+            python3 - <<'PY'
+          import json
+          from urllib.request import urlopen
+
+          def get(path):
+              with urlopen('http://127.0.0.1:8000/api/v1' + path, timeout=10) as response:
+                  return json.load(response)
+
+          items = get('/applications?limit=100')['items']
+          row, = [item for item in items if item['role_title'].startswith('Fictional QA ')]
+          assert len(row['tasks']) == 2 and sum(bool(task['completed_at']) for task in row['tasks']) == 1
+          assert row['stage'] == 'interviewing'
+          path = '/applications/' + row['id']
+          print(json.dumps([row, get('/companies/' + row['company']['id']),
+                            get(path + '/history'), get(path + '/next-action')], sort_keys=True))
+          PY
+          }
+          snapshot > "$RUNNER_TEMP/careersync-before.json"
+          docker compose restart db api
+          docker compose up -d --wait
+          snapshot > "$RUNNER_TEMP/careersync-after.json"
+          cmp "$RUNNER_TEMP/careersync-before.json" "$RUNNER_TEMP/careersync-after.json"

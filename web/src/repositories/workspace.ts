@@ -1,5 +1,6 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
+import { loadLocalCRM, stale, writeLocalCRM } from "./local-crm";
 import { fixtures } from "./fixtures";
 import { demoClock, priorities, stages } from "./model";
 import type {
@@ -12,7 +13,13 @@ import type {
 } from "./model";
 
 type Failure = { message: string };
-type Adapter = { snapshot: Workspace; sequence: number };
+type Adapter = { snapshot: Workspace; sequence: number } | { local: true };
+const failure = (error: unknown) => ({
+  error: {
+    message:
+      error instanceof Error ? error.message : "The workspace request failed.",
+  },
+});
 const fail = (message: string) => {
   throw new Error(message);
 };
@@ -51,7 +58,10 @@ function validateTask({ title, due, priority }: TaskDraft): TaskDraft {
   return { title: title.trim(), due, priority };
 }
 
-function modify(adapter: Adapter, change: Change): Workspace {
+function modify(
+  adapter: Exclude<Adapter, { local: true }>,
+  change: Change,
+): Workspace {
   const current = adapter.snapshot;
   const at = new Date(
     Date.parse(demoClock) + (adapter.sequence + 1) * 60_000,
@@ -214,15 +224,49 @@ export const workspaceApi = createApi({
   baseQuery: fakeBaseQuery<Failure>(),
   endpoints: (builder) => ({
     workspace: builder.query<Workspace, void>({
-      queryFn: (_, { extra }) => ({ data: (extra as Adapter).snapshot }),
+      queryFn: async (_, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        try {
+          return {
+            data:
+              "local" in adapter
+                ? await loadLocalCRM(signal)
+                : adapter.snapshot,
+          };
+        } catch (error) {
+          return failure(error);
+        }
+      },
     }),
-    change: builder.mutation<null, Change>({
-      queryFn: (
-        change,
-        { extra, dispatch },
-      ): { data: null } | { error: Failure } => {
+    change: builder.mutation<{ refreshFailed: boolean }, Change>({
+      queryFn: async (change, { extra, dispatch, getState, signal }) => {
+        async function refreshAfterWrite(): Promise<boolean> {
+          const running = dispatch(
+            workspaceApi.util.getRunningQueryThunk("workspace", undefined),
+          );
+          if (running) await running;
+          const result = await dispatch(
+            workspaceApi.endpoints.workspace.initiate(undefined, {
+              subscribe: false,
+              forceRefetch: true,
+            }),
+          );
+          return result.isError;
+        }
         try {
           const adapter = extra as Adapter;
+          if ("local" in adapter) {
+            const cached = workspaceApi.endpoints.workspace.select()(
+              getState() as {
+                careerWorkspace: ReturnType<typeof workspaceApi.reducer>;
+              },
+            ).data;
+            const record = cached?.records.find(
+              (item) => item.id === change.id,
+            );
+            await writeLocalCRM(change, record, signal);
+            return { data: { refreshFailed: await refreshAfterWrite() } };
+          }
           adapter.snapshot = modify(adapter, change);
           adapter.sequence += 1;
           dispatch(
@@ -232,8 +276,9 @@ export const workspaceApi = createApi({
               () => adapter.snapshot,
             ),
           );
-          return { data: null };
+          return { data: { refreshFailed: false } };
         } catch (error) {
+          if (stale(error)) void refreshAfterWrite();
           return {
             error: {
               message:
@@ -248,8 +293,11 @@ export const workspaceApi = createApi({
   }),
 });
 
-export function makeStore() {
-  const adapter: Adapter = { snapshot: structuredClone(fixtures), sequence: 0 };
+export function makeStore(mode: "demo" | "local" = "demo") {
+  const adapter: Adapter =
+    mode === "local"
+      ? { local: true }
+      : { snapshot: structuredClone(fixtures), sequence: 0 };
   return configureStore({
     reducer: { [workspaceApi.reducerPath]: workspaceApi.reducer },
     middleware: (get) =>
