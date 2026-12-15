@@ -49,8 +49,9 @@ export function GmailInbox({
   workspaceReady: boolean;
   open: OpenRecord;
 }) {
-  const { state, events } = useGmailReview();
-  const { query, items, selected, busy, feedback, failed } = state;
+  const { state, events } = useGmailReview(fixtures);
+  const { query, available, items, selected, busy, feedback, failed } = state;
+  const connected = (fixtures || available) && query.data?.connected;
   const preview = useRef<HTMLHeadingElement>(null);
   const queueOpener = useRef<HTMLButtonElement>(null);
   const queueScroll = useRef<number | null>(null);
@@ -133,13 +134,23 @@ export function GmailInbox({
       <PageHeading
         title="Smart Inbox"
         description="Review recruitment proposals without automatically changing applications or tasks."
-        action={<Badge>Gmail not connected</Badge>}
+        action={
+          <Badge>
+            {!fixtures && !available
+              ? "Gmail status unavailable"
+              : connected
+                ? "Gmail connected"
+                : "Gmail not connected"}
+          </Badge>
+        }
       />
       <div className="section-banner gmail-banner" data-detail={!!selected}>
         <span>
           {fixtures
             ? "Fictional messages only. No mailbox is read."
-            : "Live Gmail access is disabled."}
+            : connected
+              ? "Manually sync Gmail from Integrations. Only extracted recruitment fields appear here."
+              : "Open Integrations to check Gmail access. Previously imported proposals may remain until deleted or expired."}
         </span>
         {fixtures && (
           <button
@@ -177,7 +188,7 @@ export function GmailInbox({
       <p role="status" className="subtext">
         {feedback}
       </p>
-      {query.data && (
+      {query.data && (fixtures || available) && (
         <div className="inbox-layout gmail-layout" data-detail={!!selected}>
           <section className="panel gmail-queue" aria-labelledby="gmail-queue">
             <div className="section-heading">

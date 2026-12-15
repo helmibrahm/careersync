@@ -1,6 +1,6 @@
 # CareerSync — architecture, ADRs and contracts
 
-**Status:** The local CRM and Phase 1.2 owner/session and ownership controls are implemented, including a verified loopback-only Google sign-in pilot. Gmail review is fixture-only; no production deployment or live integrations. [Product and Phase 1 exits](product.md) · [Threat model and provider gates](security-integrations.md).
+**Status:** The local CRM and private single-owner controls are implemented, including a previous loopback identity-only Google sign-in pilot. [Gmail manual sync](gmail-live.md) is opt-in and mock-verified only. No live Gmail pilot or production deployment. [Product and Phase 1 exits](product.md) · [Threat model and provider gates](security-integrations.md).
 
 ## Phase 1.2 authentication boundary
 

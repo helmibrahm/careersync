@@ -3,6 +3,7 @@ import os
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from careersync import gmail_live_models as gmail_live_models
 from careersync import gmail_store as gmail_store
 from careersync import identity_models as identity_models
 from careersync.config import database_url, private_database_url

@@ -74,6 +74,14 @@ def test_extract_only_explicit_plain_text_fields():
     assert result.requires_review
 
 
+def test_company_and_position_do_not_capture_addresses_or_uris():
+    result = classify(
+        "Application received",
+        "Company: owner@example.invalid\nPosition: ftp://example.invalid",
+    )
+    assert result.company is None and result.position is None
+
+
 def test_does_not_infer_missing_or_conflicting_identity_fields():
     result = classify(
         "Application received",

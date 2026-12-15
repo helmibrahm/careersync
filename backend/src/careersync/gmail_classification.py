@@ -87,7 +87,7 @@ def _field(lines: list[str], name: str) -> str | None:
             if (
                 not 1 <= len(value) <= 160
                 or any(unicodedata.category(char).startswith("C") for char in value)
-                or re.search(r"https?://|www\.|[<>{}]", value, re.I)
+                or re.search(r"://|www\.|mailto:|tel:|[<>{}@＠]", value, re.I)
             ):
                 return None
             values.add(value)

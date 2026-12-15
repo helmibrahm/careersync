@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { Badge, PageHeading } from "../../common/ui";
 import { useGmailReviewQuery } from "../../repositories/workspace";
+import { GmailConnectionControls } from "./GmailConnectionControls";
+import { useGmailConnection } from "./use-gmail-connection";
 
 const providers = [
   {
@@ -46,22 +48,30 @@ export function Integrations({
   database = false,
   fixtures = false,
 }: { database?: boolean; fixtures?: boolean } = {}) {
+  const privateWorkspace = database && !fixtures;
+  const gmail = useGmailConnection(privateWorkspace);
   const { data, isError, isLoading } = useGmailReviewQuery(undefined, {
-    skip: !database,
+    skip: !fixtures,
   });
   return (
     <>
       <PageHeading
         title="Integrations"
         description="See what is and isn’t connected in this workspace."
-        action={<Badge>Preview only</Badge>}
+        action={
+          <Badge>
+            {privateWorkspace ? "Private settings" : "Preview only"}
+          </Badge>
+        }
       />
       <div className="section-banner">
         <LockKeyhole size={17} aria-hidden="true" />
         <span>
-          {database
-            ? "Sign-in does not grant mailbox access. Live integrations and background sync are disabled."
-            : "No sign-in, credentials, background monitoring or live sync. The workspace only uses fictional demo fixtures."}
+          {privateWorkspace
+            ? "Sign-in does not grant mailbox access. Gmail requires separate consent and only syncs when you ask."
+            : database
+              ? "This workspace processes fictional messages only. No provider can be connected here."
+              : "No sign-in, credentials, background monitoring or live sync. The workspace only uses fictional demo fixtures."}
         </span>
       </div>
       <section className="panel providers" aria-labelledby="providers-heading">
@@ -70,11 +80,22 @@ export function Integrations({
             <Plug size={14} aria-hidden="true" /> CONNECTIONS
           </div>
           <h2 id="providers-heading">Providers</h2>
-          <p>Read-only settings preview. No provider can be connected here.</p>
+          <p>
+            {privateWorkspace
+              ? "Manage Gmail access. Other integrations are inactive."
+              : "Read-only settings preview. No provider can be connected here."}
+          </p>
         </div>
         <ul>
           {providers.map(({ name, kind, Icon, state, description }) => (
-            <li key={name}>
+            <li
+              key={name}
+              className={
+                privateWorkspace && name === "Gmail"
+                  ? "gmail-provider"
+                  : undefined
+              }
+            >
               <span className="provider-icon">
                 <Icon size={19} aria-hidden="true" />
               </span>
@@ -82,13 +103,13 @@ export function Integrations({
                 <h3>
                   {name} <span>{kind}</span>
                 </h3>
-                <p>
-                  {database && name === "Gmail"
-                    ? fixtures
+                {!(privateWorkspace && name === "Gmail") && (
+                  <p>
+                    {fixtures && name === "Gmail"
                       ? "Smart Inbox can process fictional messages in the local database."
-                      : "The private workspace has no mailbox connection."
-                    : description}
-                </p>
+                      : description}
+                  </p>
+                )}
                 {fixtures && name === "Gmail" && (
                   <p className="subtext">
                     {isLoading
@@ -101,7 +122,16 @@ export function Integrations({
                   </p>
                 )}
               </div>
-              <Badge>{state}</Badge>
+              {privateWorkspace && name === "Gmail" ? (
+                <>
+                  <span role="status">
+                    <Badge>{gmail.label}</Badge>
+                  </span>
+                  <GmailConnectionControls connection={gmail} />
+                </>
+              ) : (
+                <Badge>{state}</Badge>
+              )}
             </li>
           ))}
         </ul>
