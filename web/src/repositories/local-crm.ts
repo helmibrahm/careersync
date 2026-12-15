@@ -60,6 +60,7 @@ async function request<T>(
   method = "GET",
   payload?: object,
   version?: number,
+  security?: { csrf: string; onExpired: () => void },
 ): Promise<T> {
   let response: Response;
   try {
@@ -67,9 +68,13 @@ async function request<T>(
       method,
       signal,
       cache: "no-store",
+      credentials: security ? "same-origin" : "omit",
       redirect: "error",
       headers: {
         Accept: "application/json",
+        ...(security && method !== "GET"
+          ? { "X-CSRF-Token": security.csrf }
+          : {}),
         ...(payload ? { "Content-Type": "application/json" } : {}),
         ...(version !== undefined ? { "If-Match": `"${version}"` } : {}),
       },
@@ -82,6 +87,7 @@ async function request<T>(
     );
   }
   if (!response.ok) {
+    if (security && response.status === 401) security.onExpired();
     const message =
       response.status === 412
         ? "This record changed. Close and reopen the editor to review the latest version."
@@ -140,14 +146,33 @@ const eventLabels: Record<string, string> = {
   task_reopened: "Task reopened",
 };
 
-export async function loadLocalCRM(signal: AbortSignal): Promise<Workspace> {
+type Transport = <T>(
+  path: string,
+  signal: AbortSignal,
+  method?: string,
+  payload?: object,
+  version?: number,
+) => Promise<T>;
+
+export function privateCRMTransport(
+  csrf: string,
+  onExpired: () => void,
+): Transport {
+  return (path, signal, method, payload, version) =>
+    request(path, signal, method, payload, version, { csrf, onExpired });
+}
+
+export async function loadLocalCRM(
+  signal: AbortSignal,
+  send: Transport = request,
+): Promise<Workspace> {
   const [first, worklist] = await Promise.all([
-    request<Page<WireRecord>>("/applications?limit=100", signal),
-    request<Worklist>("/today", signal),
+    send<Page<WireRecord>>("/applications?limit=100", signal),
+    send<Worklist>("/today", signal),
   ]);
   const rows = [...first.items];
   for (let cursor = first.next_cursor; cursor;) {
-    const next = await request<Page<WireRecord>>(
+    const next = await send<Page<WireRecord>>(
       `/applications?limit=100&cursor=${encodeURIComponent(cursor)}`,
       signal,
     );
@@ -158,7 +183,7 @@ export async function loadLocalCRM(signal: AbortSignal): Promise<Workspace> {
   for (let offset = 0; offset < rows.length; offset += 6) {
     const batch = await Promise.all(
       rows.slice(offset, offset + 6).map(async (row) => {
-        const history = await request<Page<WireEvent>>(
+        const history = await send<Page<WireEvent>>(
           `/applications/${row.id}/history`,
           signal,
         );
@@ -213,11 +238,12 @@ export async function writeLocalCRM(
   change: Change,
   record: Application | undefined,
   signal: AbortSignal,
+  send: Transport = request,
 ) {
   const path = change.id ? `/applications/${change.id}` : "/applications";
   if (change.type === "save" && !change.id) {
     const { draft, initialTask } = change;
-    await request(path, signal, "POST", {
+    await send(path, signal, "POST", {
       company_name: draft.company,
       role_title: draft.role,
       location: draft.location,
@@ -235,7 +261,7 @@ export async function writeLocalCRM(
         : { completed: change.completed };
     if (change.taskId && change.version === undefined)
       throw new Error("Reopen this task to load its revision.");
-    await request(
+    await send(
       change.taskId ? `${path}/tasks/${change.taskId}` : `${path}/tasks`,
       signal,
       change.taskId ? "PATCH" : "POST",
@@ -272,7 +298,7 @@ export async function writeLocalCRM(
     default:
       throw new Error("This action is only available in the synthetic demo.");
   }
-  await request(path, signal, "PATCH", payload, version);
+  await send(path, signal, "PATCH", payload, version);
 }
 
 export function stale(error: unknown) {

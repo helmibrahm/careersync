@@ -870,3 +870,63 @@ main:focus {
     padding-bottom: 13px;
   }
 }
+
+.auth-page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+}
+.auth-panel {
+  width: min(100%, 388px);
+  border: 1px solid var(--rules);
+  border-radius: var(--radius);
+  background: var(--rail);
+  padding: clamp(20px, 5vw, 32px);
+}
+.auth-panel .brand {
+  padding: 0;
+  margin-bottom: 28px;
+}
+.auth-panel h1 {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.auth-panel p {
+  color: var(--muted);
+  margin: 8px 0 22px;
+}
+.auth-panel .auth-notice {
+  border-left: 2px solid var(--amber);
+  padding-left: 10px;
+  color: var(--text);
+}
+.auth-panel small {
+  display: block;
+  margin-top: 14px;
+}
+.auth-google {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+.owner-account {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--rules);
+}
+.rail .owner-account {
+  margin-top: auto;
+}
+.owner-account small {
+  display: block;
+}
+.collapsed .owner-account {
+  justify-items: center;
+}
+.auth-workspace-notice {
+  padding: 8px 16px;
+  color: var(--amber);
+}

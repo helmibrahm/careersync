@@ -1,7 +1,16 @@
 from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -24,17 +33,22 @@ class Record:
     )
 
 
-class Company(Record, Base):
+class Owned:
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("owners.id"))
+
+
+class Company(Record, Owned, Base):
     __tablename__ = "companies"
     name: Mapped[str] = mapped_column(String(160))
     __table_args__ = (
+        UniqueConstraint("owner_id", "id", name="uq_companies_owner_id"),
         CheckConstraint("length(btrim(name)) > 0", name="company_name_nonempty"),
     )
 
 
-class Application(Record, Base):
+class Application(Record, Owned, Base):
     __tablename__ = "applications"
-    company_id: Mapped[UUID] = mapped_column(ForeignKey("companies.id"), index=True)
+    company_id: Mapped[UUID] = mapped_column(index=True)
     company: Mapped[Company] = relationship(lazy="joined")
     role_title: Mapped[str] = mapped_column(String(160))
     stage: Mapped[str] = mapped_column(String(20))
@@ -47,6 +61,12 @@ class Application(Record, Base):
         back_populates="application", lazy="selectin", order_by="Task.id"
     )
     __table_args__ = (
+        UniqueConstraint("owner_id", "id", name="uq_applications_owner_id"),
+        ForeignKeyConstraint(
+            ["owner_id", "company_id"],
+            ["companies.owner_id", "companies.id"],
+            name="fk_applications_owned_parent",
+        ),
         CheckConstraint(
             "stage IN ('interested','applied','screening','interviewing','assessment','offered','accepted','rejected','withdrawn')",
             name="application_stage",
@@ -59,11 +79,9 @@ class Application(Record, Base):
     )
 
 
-class Task(Record, Base):
+class Task(Record, Owned, Base):
     __tablename__ = "tasks"
-    application_id: Mapped[UUID] = mapped_column(
-        ForeignKey("applications.id"), index=True
-    )
+    application_id: Mapped[UUID] = mapped_column(index=True)
     application: Mapped[Application] = relationship(back_populates="tasks")
     title: Mapped[str] = mapped_column(String(120))
     priority: Mapped[str] = mapped_column(String(6))
@@ -72,6 +90,12 @@ class Task(Record, Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(default=1)
     __table_args__ = (
+        UniqueConstraint("owner_id", "id", name="uq_tasks_owner_id"),
+        ForeignKeyConstraint(
+            ["owner_id", "application_id"],
+            ["applications.owner_id", "applications.id"],
+            name="fk_tasks_owned_parent",
+        ),
         CheckConstraint("priority IN ('high','normal','low')", name="task_priority"),
         CheckConstraint(
             "due_date IS NULL OR due_at IS NULL", name="task_single_deadline"
@@ -86,10 +110,10 @@ class Task(Record, Base):
     )
 
 
-class ApplicationEvent(Base):
+class ApplicationEvent(Owned, Base):
     __tablename__ = "application_events"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    application_id: Mapped[UUID] = mapped_column(ForeignKey("applications.id"))
+    application_id: Mapped[UUID] = mapped_column()
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
@@ -98,5 +122,11 @@ class ApplicationEvent(Base):
     stage_before: Mapped[str | None] = mapped_column(String(20))
     stage_after: Mapped[str | None] = mapped_column(String(20))
     __table_args__ = (
+        UniqueConstraint("owner_id", "id", name="uq_application_events_owner_id"),
+        ForeignKeyConstraint(
+            ["owner_id", "application_id"],
+            ["applications.owner_id", "applications.id"],
+            name="fk_application_events_owned_parent",
+        ),
         Index("ix_application_events_history", "application_id", "occurred_at", "id"),
     )

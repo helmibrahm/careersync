@@ -71,7 +71,7 @@ class CRM:
         return found
 
     def create_company(self, name: str) -> Company:
-        company = Company(name=name)
+        company = Company(owner_id=self.repo.owner_id, name=name)
         self.session.add(company)
         self.session.flush()
         return company
@@ -92,6 +92,7 @@ class CRM:
     ) -> None:
         self.session.add(
             ApplicationEvent(
+                owner_id=self.repo.owner_id,
                 application_id=app.id,
                 type=kind,
                 changed_fields=fields,
@@ -107,6 +108,7 @@ class CRM:
             else self.create_company(str(payload.company_name))
         )
         app = Application(
+            owner_id=self.repo.owner_id,
             company=company,
             **payload.model_dump(
                 exclude={"company_id", "company_name", "initial_task"}
@@ -187,7 +189,7 @@ class CRM:
                 "archived_reference",
                 "Restore this application before changing its tasks.",
             )
-        task = Task(**payload.model_dump())
+        task = Task(owner_id=self.repo.owner_id, **payload.model_dump())
         app.tasks.append(task)
         app.version += 1
         self.event(app, "task_created", [])

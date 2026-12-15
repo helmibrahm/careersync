@@ -13,11 +13,13 @@ import type { Workspace } from "../../repositories/model";
 
 export function Today({
   workspace,
+  privateWorkspace = false,
   openRecord,
   openEvent,
   commit,
 }: {
   workspace: Workspace;
+  privateWorkspace?: boolean;
   openRecord: OpenRecord;
   openEvent: OpenEvent;
   commit: Commit;
@@ -66,7 +68,11 @@ export function Today({
           <span className="date-chip">
             {fullDate(date)}{" "}
             <span className="date-chip-demo">
-              {worklist ? "· Local database" : "· Demo date"}
+              {privateWorkspace
+                ? "· Private workspace"
+                : worklist
+                  ? "· Local database"
+                  : "· Demo date"}
             </span>
           </span>
         }
@@ -233,11 +239,16 @@ export function Today({
           </section>
         </div>
         <p className="today-demo-note">
-          {worklist
-            ? "Local database · fictional records only."
-            : "Sample data only."}{" "}
+          {privateWorkspace
+            ? "Private workspace · fictional records only."
+            : worklist
+              ? "Local database · fictional records only."
+              : "Sample data only."}{" "}
           <a href="#integrations" className="text-link">
-            No live connections <ArrowUpRight size={14} aria-hidden="true" />
+            {privateWorkspace
+              ? "No Gmail or Calendar connections"
+              : "No live connections"}{" "}
+            <ArrowUpRight size={14} aria-hidden="true" />
           </a>
         </p>
       </div>

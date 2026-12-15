@@ -27,5 +27,7 @@ def test_priority_deadline_and_stable_tie_break():
 
 def test_production_start_is_rejected(monkeypatch):
     monkeypatch.setenv("CAREERSYNC_ENV", "production")
-    with pytest.raises(RuntimeError, match="no authenticated production"):
+    with pytest.raises(
+        RuntimeError, match="runtime mode or authentication configuration"
+    ):
         local_app()
