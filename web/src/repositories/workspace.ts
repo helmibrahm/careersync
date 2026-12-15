@@ -2,11 +2,13 @@ import { configureStore } from "@reduxjs/toolkit";
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
 import {
   loadLocalCRM,
+  localCRMTransport,
   privateCRMTransport,
   stale,
   writeLocalCRM,
 } from "./local-crm";
 import { fixtures } from "./fixtures";
+import type { GmailCommand, GmailResult, GmailReviewPage } from "./gmail";
 import { demoClock, priorities, stages } from "./model";
 import type {
   Application,
@@ -17,7 +19,7 @@ import type {
   Workspace,
 } from "./model";
 
-type Failure = { message: string };
+type Failure = { message: string; stale?: true };
 type Adapter =
   | { snapshot: Workspace; sequence: number }
   | { local: true; transport?: ReturnType<typeof privateCRMTransport> };
@@ -229,8 +231,73 @@ function modify(
 export const workspaceApi = createApi({
   reducerPath: "careerWorkspace",
   baseQuery: fakeBaseQuery<Failure>(),
+  tagTypes: ["GmailReview", "Workspace"],
   endpoints: (builder) => ({
+    gmailReview: builder.query<GmailReviewPage, void>({
+      providesTags: ["GmailReview"],
+      queryFn: async (_, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        if (!("local" in adapter))
+          return failure(new Error("Demo has no mailbox API."));
+        try {
+          const send = adapter.transport ?? localCRMTransport;
+          return { data: await send<GmailReviewPage>("/gmail/review", signal) };
+        } catch {
+          return failure(new Error("Could not load Gmail review. Try again."));
+        }
+      },
+    }),
+    gmailCommand: builder.mutation<GmailResult, GmailCommand>({
+      invalidatesTags: (_, error, command) =>
+        (!error || error.stale) && command.kind === "decision" && command.apply
+          ? ["GmailReview", "Workspace"]
+          : ["GmailReview"],
+      queryFn: async (command, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        if (!("local" in adapter))
+          return failure(new Error("Demo has no mailbox API."));
+        try {
+          const send = adapter.transport ?? localCRMTransport;
+          if (command.kind === "fixtures") {
+            return {
+              data: await send<GmailResult>(
+                "/gmail/fixture-sync",
+                signal,
+                "POST",
+                {},
+              ),
+            };
+          }
+          await send(
+            `/gmail/review/${encodeURIComponent(command.id)}`,
+            signal,
+            "PATCH",
+            {
+              decision: command.decision,
+              related_application_id: command.target,
+              apply_to_crm: command.apply,
+              expected_application_version: command.version,
+            },
+          );
+          return { data: null };
+        } catch (error) {
+          if (stale(error))
+            return {
+              error: {
+                message: "Application changed. Select it again after refresh.",
+                stale: true,
+              },
+            };
+          return failure(
+            new Error(
+              "Could not save the Gmail review change. Refresh and try again.",
+            ),
+          );
+        }
+      },
+    }),
     workspace: builder.query<Workspace, void>({
+      providesTags: ["Workspace"],
       queryFn: async (_, { extra, signal }) => {
         const adapter = extra as Adapter;
         try {
@@ -316,4 +383,9 @@ export function makeStore(
       ),
   });
 }
-export const { useWorkspaceQuery, useChangeMutation } = workspaceApi;
+export const {
+  useWorkspaceQuery,
+  useChangeMutation,
+  useGmailReviewQuery,
+  useGmailCommandMutation,
+} = workspaceApi;

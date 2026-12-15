@@ -52,7 +52,8 @@ All criteria are future, testable release gates using synthetic fixtures and an 
 | Phase 0 — planning and prototype | Approve defaults, decisions and UX; review synthetic browser evidence; no real provider test. |
 | Phase 0.1 — design refinement | Review the shared Applications workspace, record detail, task behavior and fresh desktop/mobile evidence. Still synthetic and local; owner checkpoint before Phase 1. |
 | Phase 1 — manual MVP | Pass P1-01–P1-08 and owner walkthrough. Only after explicit authorization. |
-| Phase 2 — Gmail | Separate consent, read-only bounded 30-day intake; deterministic bilingual proposals and review; fixture evidence for manual precedence, replay and expired-cursor recovery; provider/usage/persistence gate must pass before real mailbox use. |
+| Phase 2.1 — Gmail foundation | Start after the verified Phase 1.2 identity pilot, ahead of non-essential manual CRM additions. Begin with bounded 30-day intake, deterministic bilingual review proposals and expiry/replay checks using fictional messages only. See [Gmail foundation and live-access gates](gmail-foundation.md). |
+| Phase 2.2 — Gmail live pilot (separate approval) | Dedicated integration consent and smallest appropriate read-only scope. Resolve Google policy applicability, refresh/revocation, retention, and deployment controls before granting or reading real mailbox data. |
 | Phase 3 — mobile companion | Bot-only and authorized chats, generic opt-in reminders, commands and digest; PWA foundation without private offline caching. |
 | Phase 4 — career management | Resume versions, private profile, local non-sending suggestions, interview prep, and dedicated Calendar with separate consent and owner-confirmed writes; no attendees. |
 | Phase 5 — advanced CRM | User-initiated browser capture, job snapshots, CSV, custom fields and compensation comparisons. |

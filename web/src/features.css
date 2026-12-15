@@ -996,7 +996,17 @@ textarea {
   border-color: #4a3e2c;
 }
 
+.gmail-back {
+  display: none;
+}
+
 @media (max-width: 650px) {
+  .gmail-back {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
   .inbox-layout {
     grid-template-columns: minmax(0, 1fr);
   }

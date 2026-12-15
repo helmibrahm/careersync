@@ -55,14 +55,14 @@ jobs:
               tmpfs:
                 - /ci-tools:exec,nosuid,nodev,size=384m,mode=1777
           COMPOSE_OVERRIDE
-      - name: Exercise the real CRM in Chromium
+      - name: Exercise the real CRM and fictional Gmail review in Chromium
         working-directory: web
         env:
           CAREERSYNC_LOCAL_E2E: '1'
         run: |
           npm ci --ignore-scripts --engine-strict --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
-          npm run test:e2e -- e2e/local-crm.spec.ts
+          npm run test:e2e -- e2e/local-crm.spec.ts e2e/gmail-fixture.spec.ts
       - name: Verify persisted CRM records after container restart
         shell: bash
         run: |
