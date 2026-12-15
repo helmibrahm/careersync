@@ -84,6 +84,10 @@ test("a stale Gmail task approval refreshes the CRM and requires explicit resele
   expect(submitted).toEqual([3]);
   await select.selectOption("fiction");
   await page.getByRole("button", { name: "Add interview task" }).click();
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Message preview" })
+      .getByText("Approved", { exact: true }),
+  ).toBeVisible();
   expect(submitted).toEqual([3, 4]);
 });

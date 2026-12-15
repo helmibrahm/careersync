@@ -996,15 +996,113 @@ textarea {
   border-color: #4a3e2c;
 }
 
-.gmail-back {
+.gmail-layout > *,
+.gmail-layout .link-target select {
+  min-width: 0;
+}
+.gmail-layout {
+  overflow-wrap: anywhere;
+}
+.gmail-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0 15px;
+  gap: 6px;
+}
+.gmail-tabs button {
+  min-height: 44px;
+  padding: 6px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+}
+.gmail-tabs button[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--text);
+  font-weight: 650;
+}
+.gmail-row-meta,
+.gmail-match-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.gmail-row-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gmail-direction {
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.gmail-direction[data-direction="sent"] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.gmail-preview-body {
+  display: grid;
+  gap: 14px;
+}
+.gmail-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 145px) minmax(0, 1fr);
+  border-bottom: 1px solid var(--rules);
+  padding-block: 9px;
+  gap: 10px;
+  font-size: 13px;
+}
+.gmail-fields dt {
+  color: var(--muted);
+}
+.gmail-fields dd {
+  margin: 0;
+}
+.gmail-match,
+.gmail-decision-help {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  border: 1px solid var(--rules);
+  padding: 12px;
+}
+.gmail-match h3,
+.gmail-decision-help h3 {
+  font-size: 13px;
+}
+.gmail-preview-body .inbox-actions {
+  margin-top: 0;
+}
+.gmail-preview .gmail-back {
   display: none;
 }
 
 @media (max-width: 650px) {
-  .gmail-back {
+  .gmail-layout[data-detail="true"] > .gmail-queue,
+  .gmail-banner[data-detail="true"],
+  .gmail-empty-preview {
+    display: none;
+  }
+  .gmail-preview .gmail-back {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
+  }
+  .gmail-banner {
+    flex-wrap: wrap;
+  }
+  .gmail-banner .button,
+  .gmail-preview .button,
+  .gmail-preview .link-target select,
+  .gmail-preview .gmail-match .text-link {
+    min-height: 44px;
+  }
+  .gmail-preview .button {
+    white-space: normal;
+  }
+  .gmail-fields > div {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
   }
 
   .inbox-layout {

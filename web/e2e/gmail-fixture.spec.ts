@@ -16,6 +16,9 @@ test("loopback Gmail fixtures are reviewed without connecting to Gmail", async (
   await expect(sync).toBeVisible({ timeout: 5000 });
   await sync.click();
   const message = page.getByRole("button", { name: /Interview invitation/ });
+  await expect(sync).toBeEnabled();
+  if (!(await message.isVisible()))
+    await page.getByRole("tab", { name: /^Reviewed/ }).click();
   await expect(message).toBeVisible();
   await message.click();
   await expect(
@@ -32,16 +35,27 @@ test("loopback Gmail fixtures are reviewed without connecting to Gmail", async (
     });
   const approve = page.getByRole("button", { name: "Approve proposal" });
   if (await approve.isVisible()) await approve.click();
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Message preview" })
+      .getByText("Approved", { exact: true }),
+  ).toBeVisible();
   await page.reload();
   await sync.click();
+  await page.getByRole("tab", { name: /^Reviewed/ }).click();
   await expect(message).toHaveCount(1);
   await message.click();
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Message preview" })
+      .getByText("Approved", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText("Gmail not connected", { exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Back to review queue" }).click();
+  await page.getByRole("tab", { name: /^Pending/ }).click();
   await page.getByRole("button", { name: /Technical assessment/ }).click();
   await expect(
     page.getByRole("heading", { name: "Message preview" }),
