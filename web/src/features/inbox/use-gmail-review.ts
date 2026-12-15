@@ -1,16 +1,27 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GmailCommand } from "../../repositories/gmail";
 import {
   useGmailCommandMutation,
   useGmailReviewQuery,
 } from "../../repositories/workspace";
 
-export function useGmailReview() {
+export function useGmailReview(fixtures: boolean) {
   const [id, select] = useState<string>();
-  const query = useGmailReviewQuery();
+  const query = useGmailReviewQuery(undefined, {
+    pollingInterval: fixtures ? 0 : 15_000,
+    refetchOnMountOrArgChange: !fixtures,
+  });
+  const { refetch } = query;
+  useEffect(() => {
+    if (fixtures) return;
+    const refresh = () => void refetch();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [fixtures, refetch]);
   const [send, mutation] = useGmailCommandMutation();
   const [feedback, setFeedback] = useState("");
-  const items = query.data?.items ?? [];
+  const available = !!query.data && !query.isError && !query.error;
+  const items = (fixtures || available ? query.data?.items : undefined) ?? [];
   const selected = items.find((item) => item.id === id);
   const busy = query.isFetching || mutation.isLoading;
   async function perform(command: GmailCommand) {
@@ -36,6 +47,7 @@ export function useGmailReview() {
   return {
     state: {
       query,
+      available,
       items,
       selected,
       busy,

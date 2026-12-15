@@ -8,7 +8,14 @@ import {
   writeLocalCRM,
 } from "./local-crm";
 import { fixtures } from "./fixtures";
-import type { GmailCommand, GmailResult, GmailReviewPage } from "./gmail";
+import type {
+  GmailAuthorization,
+  GmailCommand,
+  GmailConnection,
+  GmailConnectionCommand,
+  GmailResult,
+  GmailReviewPage,
+} from "./gmail";
 import { demoClock, priorities, stages } from "./model";
 import type {
   Application,
@@ -231,8 +238,83 @@ function modify(
 export const workspaceApi = createApi({
   reducerPath: "careerWorkspace",
   baseQuery: fakeBaseQuery<Failure>(),
-  tagTypes: ["GmailReview", "Workspace"],
+  tagTypes: ["GmailReview", "GmailConnection", "Workspace"],
   endpoints: (builder) => ({
+    gmailConnection: builder.query<GmailConnection, void>({
+      providesTags: ["GmailConnection"],
+      queryFn: async (_, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        if (!("local" in adapter) || !adapter.transport)
+          return failure(
+            new Error("Gmail connection requires the private workspace."),
+          );
+        try {
+          return {
+            data: await adapter.transport<GmailConnection>(
+              "/gmail/connection",
+              AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+            ),
+          };
+        } catch {
+          return failure(new Error("Gmail settings are unavailable."));
+        }
+      },
+    }),
+    gmailConnectionCommand: builder.mutation<
+      GmailAuthorization | null,
+      GmailConnectionCommand
+    >({
+      invalidatesTags: ["GmailConnection", "GmailReview"],
+      queryFn: async (command, { extra, signal, dispatch }) => {
+        const adapter = extra as Adapter;
+        if (!("local" in adapter) || !adapter.transport)
+          return failure(
+            new Error("Gmail connection requires the private workspace."),
+          );
+        try {
+          if (command === "connect") {
+            return {
+              data: await adapter.transport<GmailAuthorization>(
+                "/gmail/connect",
+                signal,
+                "POST",
+                {},
+              ),
+            };
+          }
+          if (command === "disconnect" || command === "confirm-removal") {
+            const saved = await adapter.transport<GmailConnection>(
+              `/gmail/${command}`,
+              signal,
+              "POST",
+              {},
+            );
+            // Delayed invalidation can wait for a long sync. Publish the
+            // committed disconnect immediately after any older read settles.
+            await dispatch(
+              workspaceApi.util.getRunningQueryThunk(
+                "gmailConnection",
+                undefined,
+              ),
+            );
+            dispatch(
+              workspaceApi.util.updateQueryData(
+                "gmailConnection",
+                undefined,
+                () => saved,
+              ),
+            );
+          } else {
+            await adapter.transport(`/gmail/${command}`, signal, "POST", {});
+          }
+          return { data: null };
+        } catch {
+          return failure(
+            new Error("The Gmail request could not be confirmed."),
+          );
+        }
+      },
+    }),
     gmailReview: builder.query<GmailReviewPage, void>({
       providesTags: ["GmailReview"],
       queryFn: async (_, { extra, signal }) => {
@@ -388,4 +470,6 @@ export const {
   useChangeMutation,
   useGmailReviewQuery,
   useGmailCommandMutation,
+  useGmailConnectionQuery,
+  useGmailConnectionCommandMutation,
 } = workspaceApi;

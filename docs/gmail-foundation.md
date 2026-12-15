@@ -1,5 +1,7 @@
 # Gmail foundation and live-access decision
 
+This is the historical Phase 2.1 fixture contract. For the Phase 2.2 implementation and still-pending isolated pilot, see [Gmail privacy and setup](gmail-live.md).
+
 Phase 2.1 is fixture-only. It does not ask Google for mailbox consent, use the identity-only sign-in client for integration, load credentials, send email, or access Gmail. A synthetic sync result is not evidence of a Gmail connection. The identity pilot verified Google sign-in only.
 
 ## Scope and Google requirements

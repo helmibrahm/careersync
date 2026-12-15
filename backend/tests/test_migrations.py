@@ -91,7 +91,7 @@ def test_migration_requires_explicit_synthetic_adoption_and_preserves_records(
     with migrated_database.connect() as conn:
         assert (
             conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0005_gmail_fixture_epoch"
+            == "0006_gmail_live"
         )
 
 

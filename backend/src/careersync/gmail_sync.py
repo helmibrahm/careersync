@@ -173,6 +173,7 @@ def collect(
     criteria: Criteria,
     *,
     pause: Callable[[float], None] = sleep,
+    backfill_criteria: Callable[[], Criteria] | None = None,
 ) -> Collection:
     """Collect everything before returning a checkpoint. Caller persists atomically."""
     identifiers: dict[str, None] = {}
@@ -185,6 +186,8 @@ def collect(
     recovered = checkpoint is not None and history is None
     if history is None:
         anchor = _opaque(_retry(mailbox.anchor, pause))
+        if backfill_criteria is not None:
+            criteria = backfill_criteria()
         identifiers = _search(mailbox, criteria, pause)
         history = _history(mailbox, anchor, pause)
     added, deleted, terminal = history

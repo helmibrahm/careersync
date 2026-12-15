@@ -32,12 +32,14 @@ from .contracts import (
     TodayView,
 )
 from .gmail_api import register_gmail
+from .gmail_google import gmail_settings
+from .gmail_live import GmailLive
 from .identity_models import LOCAL_OWNER, Owner
 from .repository import CRMRepository
 from .service import CRM, Problem
 
 PREFIX = "/api/v1"
-REVISION = "0005_gmail_fixture_epoch"
+REVISION = "0006_gmail_live"
 LOG = logging.getLogger(__name__)
 ORIGINS = frozenset(
     f"http://{host}:{port}"
@@ -175,6 +177,7 @@ def create_app(
     sessions = sessionmaker(engine, expire_on_commit=False)
 
     auth = PrivateAuth(private, sessions) if private else None
+    gmail = GmailLive(auth, gmail_settings(auth.settings)) if auth else None
 
     @asynccontextmanager
     async def lifecycle(_: FastAPI) -> AsyncIterator[None]:
@@ -374,10 +377,12 @@ def create_app(
     def today(crm: Service) -> TodayView:
         return crm.today()
 
-    register_gmail(router, access, fixture_sync=private is None)
+    register_gmail(router, access, fixture_sync=private is None, live=gmail)
     app.include_router(router)
     if auth:
         app.include_router(auth.router())
+    if gmail:
+        app.include_router(gmail.router())
     return app
 
 
@@ -387,7 +392,8 @@ def local_app() -> FastAPI:
         settings = private_settings()
         return create_app(private_database_url(), private=settings, test_host=False)
     if mode != "local-development" or any(
-        key.startswith(("CAREERSYNC_AUTH_", "CAREERSYNC_GOOGLE_")) for key in os.environ
+        key.startswith(("CAREERSYNC_AUTH_", "CAREERSYNC_GOOGLE_", "CAREERSYNC_GMAIL_"))
+        for key in os.environ
     ):
         raise RuntimeError(
             "Invalid CareerSync runtime mode or authentication configuration"

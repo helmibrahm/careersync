@@ -632,6 +632,50 @@ textarea {
   border-radius: 6px;
   color: var(--muted);
 }
+.gmail-provider > :is(div, [role="status"]) {
+  align-self: center;
+}
+.gmail-settings {
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+.gmail-settings p {
+  max-width: 72ch;
+}
+.gmail-settings .form-error {
+  margin-top: 8px;
+}
+.gmail-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gmail-retention {
+  border-top: 1px solid var(--rules);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+.gmail-retention h4 {
+  margin: 0;
+  font-size: 12px;
+}
+.gmail-retention button {
+  margin-top: 8px;
+}
+.gmail-privacy {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.gmail-delete-actions {
+  padding: 0 20px 16px;
+  justify-content: flex-end;
+}
+@media (max-width: 520px) {
+  .gmail-settings {
+    grid-column: 1 / -1;
+  }
+}
 .providers h3 {
   display: flex;
   align-items: baseline;

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .auth import audit
 from .auth_config import private_settings
 from .config import private_database_url
+from .gmail_live_models import clear_owner_gmail
 from .google_identity import SUBJECT
 from .identity_models import BrowserSession, OAuthFlow, Owner, User
 
@@ -41,6 +42,7 @@ def bind_owner(db: Session, subject: str, *, replace: bool) -> None:
         if existing is None:
             raise AdminError("Owner identity is missing; restore a verified backup")
         existing.subject = subject
+        clear_owner_gmail(db, owner.id)
     audit(db, "owner_replaced" if replace else "owner_enrolled")
 
 

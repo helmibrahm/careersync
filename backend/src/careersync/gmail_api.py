@@ -1,4 +1,4 @@
-"""Owner-scoped review DTOs and routes for Gmail's fixture-only tranche."""
+"""Owner-scoped review DTOs and routes for Gmail proposals."""
 
 from collections import defaultdict
 from collections.abc import Callable, Iterator
@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from .contracts import Input
 from .gmail_actions import create_confirmed_application, prepare_interview
 from .gmail_fixtures import FixtureMailbox
+from .gmail_live import GmailLive
 from .gmail_matching import Candidate, suggest
 from .gmail_store import GmailReview, GmailStore, GmailSyncState, StaleSync
 from .gmail_sync import Criteria, ProviderProtocolError, RetryableProviderError, collect
@@ -32,7 +33,7 @@ class ReviewItem(BaseModel):
 
 
 class ReviewPage(BaseModel):
-    connected: Literal[False] = False
+    connected: bool = False
     items: list[ReviewItem]
     last_sync_at: datetime | None
 
@@ -64,7 +65,11 @@ class FixtureResult(BaseModel):
 
 
 def register_gmail(
-    router: APIRouter, access: Callable[..., Iterator[CRM]], *, fixture_sync: bool
+    router: APIRouter,
+    access: Callable[..., Iterator[CRM]],
+    *,
+    fixture_sync: bool,
+    live: GmailLive | None = None,
 ) -> None:
     Service = Annotated[CRM, Depends(access)]
 
@@ -133,6 +138,7 @@ def register_gmail(
                             if reference:
                                 references[reference].add(application_id)
         return ReviewPage(
+            connected=live.connected(crm.session, owner) if live else False,
             items=[
                 ReviewItem(
                     id=row.id,

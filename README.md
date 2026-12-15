@@ -1,6 +1,6 @@
 # CareerSync
 
-CareerSync is a recruitment workspace for one job seeker. It brings applications, interviews and follow-ups together so the next action doesn't get buried in a spreadsheet, email thread or calendar. The project is designed for self-hosting. CareerSync includes a persistent CRM and a private single-owner authentication mode. Only use fictional records; deployment and live Google OAuth have not been verified.
+CareerSync is a recruitment workspace for one job seeker. It brings applications, interviews and follow-ups together so the next action doesn't get buried in a spreadsheet, email thread or calendar. The project is designed for self-hosting. CareerSync includes a persistent CRM and a private single-owner authentication mode. Use fictional records; the Gmail pilot and deployment have not been authorized or verified.
 
 ![CareerSync Today with fictional follow-ups and interviews in the dark interface](docs/screenshots/today.png)
 
@@ -9,7 +9,7 @@ CareerSync is a recruitment workspace for one job seeker. It brings applications
 - Today shows due follow-ups, a sample interview agenda and recent activity.
 - Applications offers a searchable Table and a stage-based Pipeline with drag and keyboard controls. Moving an application does not complete its tasks.
 - The record drawer groups overview, activity, tasks and notes. You can add, edit, complete and reopen tasks, and hold or archive an application.
-- Smart Inbox lets you triage fictional messages, and Calendar shows sample events. Neither connects to a provider.
+- Smart Inbox can review fictional messages or, in an explicitly configured private workspace, recruitment proposals from a manually synced Gmail account. Live Gmail access is off by default and has only been tested with mocks. Calendar shows sample events.
 
 ![CareerSync Pipeline grouping fictional applications by stage](docs/screenshots/pipeline.png)
 
@@ -65,13 +65,14 @@ Phase 0 and 0.1 establish the design and prototype. Phase 1.1 implements manual 
 
 ## Privacy and limits
 
-Use fictional data only. Reloading resets demo records; local database records survive reload. The isolated [private authentication mode](docs/authentication.md) is distinct from the synthetic demo and the loopback CRM. Google sign-in is identity-only; there is no AI integration or background automation. Notes, Calendar and Smart Inbox remain demo features. Gmail review, a Telegram companion and Google Calendar writes are proposals, not live integrations. The security design calls for separate demo data, least-privilege provider access and explicit approval for external writes.
+Use fictional data only. Reloading resets demo records; local database records survive reload. The isolated [private authentication mode](docs/authentication.md) is distinct from the synthetic demo and the loopback CRM. Google sign-in is identity-only; [Gmail uses separate consent](docs/gmail-live.md), read-only access and manual sync. There is no external AI, Telegram or Calendar integration or background automation.
 
 ## Project documentation
 
 - [Product requirements, MVP and roadmap](docs/product.md)
 - [Architecture, ADRs, repository, API and ERD](docs/architecture.md)
 - [Private authentication, owner recovery and migration](docs/authentication.md)
+- [Gmail privacy, configuration and isolated pilot checklist](docs/gmail-live.md)
 - [Security threat model and provider gates](docs/security-integrations.md)
 - [Design brief](docs/design.md)
 - [Dependency decisions](docs/dependencies.md)
