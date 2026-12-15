@@ -1,6 +1,7 @@
 import {
   ChevronRight,
   Menu,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
+import { Brand } from "../common/Brand";
 import { Modal } from "../common/Modal";
 import { usePreference } from "../common/preferences";
 import { pages } from "./navigation";
@@ -19,21 +21,6 @@ const sanitizeWidth = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value)
     ? Math.max(minWidth, Math.min(maxWidth, Math.round(value)))
     : 220;
-
-function Brand({ collapsed = false }: { collapsed?: boolean }) {
-  return (
-    <div className="brand" aria-label="CareerSync">
-      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-        <path fill="currentColor" d="M2 8.5 16 1l7 3.8L9 12.3v7.4l-7-3.8Z" />
-        <path
-          fill="currentColor"
-          d="m30 16.1-7 3.8v-7.6L9 19.9 2 16.1v7.4L16 31l14-7.5Z"
-        />
-      </svg>
-      {!collapsed && <span>CareerSync</span>}
-    </div>
-  );
-}
 
 function Navigation({
   page,
@@ -98,6 +85,7 @@ export function Shell({
   children,
   feedback,
   local = false,
+  account,
 }: {
   page: Page;
   navigate: (page: Page) => void;
@@ -105,6 +93,7 @@ export function Shell({
   create: () => void;
   children: ReactNode;
   local?: boolean;
+  account?: { label: string; pending: boolean; logout: () => void };
   feedback: { message: string; error: boolean; seq: number };
 }) {
   const [collapsed, setCollapsed] = usePreference(
@@ -117,6 +106,26 @@ export function Shell({
   const [mobile, setMobile] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
+  const profile = (small: boolean) =>
+    account && (
+      <div className="owner-account">
+        <span className={small ? "sr-only" : undefined}>
+          <strong>{account.label}</strong>
+          <small>Private workspace</small>
+        </span>
+        <button
+          type="button"
+          className={small ? "icon-button" : "button secondary"}
+          aria-label="Sign out"
+          title="Sign out"
+          disabled={account.pending}
+          onClick={account.logout}
+        >
+          <LogOut size={16} aria-hidden="true" />
+          {!small && (account.pending ? "Signing out…" : "Sign out")}
+        </button>
+      </div>
+    );
   const current = pages.find(
     (item) => item.id === (page === "pipeline" ? "applications" : page),
   )!;
@@ -151,19 +160,23 @@ export function Shell({
       <aside className="rail" aria-label="Desktop sidebar">
         <Brand collapsed={collapsed} />
         <Navigation page={page} navigate={navigate} collapsed={collapsed} />
-        <div className="rail-footer">
-          <span className="demo-indicator" aria-hidden="true" />
-          {collapsed ? (
-            <span className="sr-only">
-              {local ? "Local database" : "Fictional demo"}
-            </span>
-          ) : (
-            <span>
-              <strong>{local ? "Local database" : "Fictional demo"}</strong>
-              <small>Local only</small>
-            </span>
-          )}
-        </div>
+        {account ? (
+          profile(collapsed)
+        ) : (
+          <div className="rail-footer">
+            <span className="demo-indicator" aria-hidden="true" />
+            {collapsed ? (
+              <span className="sr-only">
+                {local ? "Local database" : "Fictional demo"}
+              </span>
+            ) : (
+              <span>
+                <strong>{local ? "Local database" : "Fictional demo"}</strong>
+                <small>Local only</small>
+              </span>
+            )}
+          </div>
+        )}
         {!collapsed && (
           <div
             className="rail-resizer"
@@ -243,9 +256,15 @@ export function Shell({
           </div>
           <span
             className="mobile-demo"
-            title={local ? "Local database" : "Fictional demo"}
+            title={
+              account
+                ? "Private workspace"
+                : local
+                  ? "Local database"
+                  : "Fictional demo"
+            }
           >
-            {local ? "Local DB" : "Demo"}
+            {account ? "Private" : local ? "Local DB" : "Demo"}
           </span>
           <div className="utility-actions">
             <button
@@ -293,9 +312,11 @@ export function Shell({
         <Modal
           title="Navigation"
           description={
-            local
-              ? "CareerSync · Local database"
-              : "CareerSync · Fictional demo"
+            account
+              ? "CareerSync · Private workspace"
+              : local
+                ? "CareerSync · Local database"
+                : "CareerSync · Fictional demo"
           }
           close={restoreMenu}
           kind="mobile-drawer"
@@ -309,6 +330,7 @@ export function Shell({
               else setMobile(false);
             }}
           />
+          {profile(false)}
         </Modal>
       )}
     </div>

@@ -8,14 +8,16 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy import URL, create_engine, text
+from sqlalchemy import URL, create_engine, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from .config import database_url, local_zone
+from .auth import PrivateAuth
+from .auth_config import PrivateSettings, private_settings
+from .config import database_url, local_zone, private_database_url
 from .contracts import (
     ApplicationCreate,
     ApplicationPage,
@@ -29,11 +31,12 @@ from .contracts import (
     TaskView,
     TodayView,
 )
+from .identity_models import LOCAL_OWNER, Owner
 from .repository import CRMRepository
 from .service import CRM, Problem
 
 PREFIX = "/api/v1"
-REVISION = "0001_crm"
+REVISION = "0002_identity"
 LOG = logging.getLogger(__name__)
 ORIGINS = frozenset(
     f"http://{host}:{port}"
@@ -65,8 +68,9 @@ def problem(
 
 
 class LocalRequests:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, private: PrivateSettings | None = None) -> None:
         self.app = app
+        self.private = private
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -74,11 +78,24 @@ class LocalRequests:
             return
         request = Request(scope, receive)
         request.state.request_id = uuid4().hex
-        if request.url.path.startswith(PREFIX) and request.method in {"POST", "PATCH"}:
+        if self.private and request.url.scheme != "https":
+            await problem(
+                request, 403, "https_required", "Private workspace requires HTTPS."
+            )(scope, receive, send)
+            return
+        if (
+            request.url.path.startswith(PREFIX + "/")
+            and request.method in {"POST", "PATCH", "PUT", "DELETE"}
+            and request.url.path
+            not in {PREFIX + "/auth/login", PREFIX + "/auth/logout"}
+        ):
             origin = request.headers.get("origin")
-            if (origin is not None and origin not in ORIGINS) or request.headers.get(
-                "sec-fetch-site"
-            ) == "cross-site":
+            allowed = (
+                request.headers.getlist("origin") == [self.private.origin]
+                if self.private
+                else origin is None or origin in ORIGINS
+            )
+            if not allowed or request.headers.get("sec-fetch-site") == "cross-site":
                 response = problem(
                     request, 403, "forbidden", "Only the local workspace is allowed."
                 )
@@ -117,8 +134,18 @@ class LocalRequests:
 
         async def uncached(message: Message) -> None:
             if message["type"] == "http.response.start":
-                message.setdefault("headers", []).append(
-                    (b"cache-control", b"no-store")
+                message["headers"] = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name != b"cache-control"
+                ]
+                message["headers"].append((b"cache-control", b"no-store"))
+                message["headers"].extend(
+                    [
+                        (b"referrer-policy", b"no-referrer"),
+                        (b"x-content-type-options", b"nosniff"),
+                        (b"x-frame-options", b"DENY"),
+                    ]
                 )
             await send(message)
 
@@ -131,7 +158,9 @@ def stamp(response: Response, version: int, location: str | None = None) -> None
         response.headers["Location"] = PREFIX + location
 
 
-def create_app(url: URL | str) -> FastAPI:
+def create_app(
+    url: URL | str, *, private: PrivateSettings | None = None, test_host: bool = True
+) -> FastAPI:
     zone = local_zone()
     engine = create_engine(
         url,
@@ -144,6 +173,8 @@ def create_app(url: URL | str) -> FastAPI:
     )
     sessions = sessionmaker(engine, expire_on_commit=False)
 
+    auth = PrivateAuth(private, sessions) if private else None
+
     @asynccontextmanager
     async def lifecycle(_: FastAPI) -> AsyncIterator[None]:
         try:
@@ -152,20 +183,31 @@ def create_app(url: URL | str) -> FastAPI:
             engine.dispose()
 
     app = FastAPI(
-        title="CareerSync Local Development API",
-        version="1.1.0",
+        title="CareerSync API",
+        version="1.2.0",
+        openapi_url=None if private else "/openapi.json",
         lifespan=lifecycle,
         docs_url=None,
         redoc_url=None,
     )
     app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+        TrustedHostMiddleware,
+        allowed_hosts=[private.host]
+        if private
+        else ["localhost", "127.0.0.1", *(["testserver"] if test_host else [])],
     )
-    app.add_middleware(LocalRequests)
+    app.add_middleware(LocalRequests, private=private)
 
-    def access() -> Iterator[CRM]:
+    def access(request: Request) -> Iterator[CRM]:
+        owner = LOCAL_OWNER
+        if auth:
+            owner, _, _ = auth.current_session(
+                request,
+                touch=True,
+                csrf=request.method not in {"GET", "HEAD", "OPTIONS"},
+            )
         with sessions() as session:
-            yield CRM(CRMRepository(session), zone)
+            yield CRM(CRMRepository(session, owner), zone)
 
     @app.exception_handler(Problem)
     async def domain_error(request: Request, exc: Problem) -> JSONResponse:
@@ -216,6 +258,15 @@ def create_app(url: URL | str) -> FastAPI:
             ).scalar_one_or_none()
         if current != REVISION:
             raise Problem(503, "migration_required", "Run the database migrations.")
+        if auth:
+            with sessions() as session:
+                if (
+                    session.scalar(select(Owner.id).where(Owner.kind == "private"))
+                    is None
+                ):
+                    raise Problem(
+                        503, "owner_not_enrolled", "The private owner is not enrolled."
+                    )
         return {"status": "ready"}
 
     router = APIRouter(prefix=PREFIX)
@@ -323,10 +374,20 @@ def create_app(url: URL | str) -> FastAPI:
         return crm.today()
 
     app.include_router(router)
+    if auth:
+        app.include_router(auth.router())
     return app
 
 
 def local_app() -> FastAPI:
-    if os.environ.get("CAREERSYNC_ENV") != "local-development":
-        raise RuntimeError("CareerSync has no authenticated production mode")
-    return create_app(database_url())
+    mode = os.environ.get("CAREERSYNC_ENV")
+    if mode == "private":
+        settings = private_settings()
+        return create_app(private_database_url(), private=settings, test_host=False)
+    if mode != "local-development" or any(
+        key.startswith(("CAREERSYNC_AUTH_", "CAREERSYNC_GOOGLE_")) for key in os.environ
+    ):
+        raise RuntimeError(
+            "Invalid CareerSync runtime mode or authentication configuration"
+        )
+    return create_app(database_url(), test_host=False)

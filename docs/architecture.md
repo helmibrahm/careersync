@@ -1,8 +1,12 @@
 # CareerSync — architecture, ADRs and contracts
 
-**Status:** Phase 1.1 local CRM is implemented. The later production architecture and integration proposals are not implemented or deployed. [Product and Phase 1 exits](product.md) · [Threat model and provider gates](security-integrations.md).
+**Status:** The local CRM and Phase 1.2 owner/session and ownership controls are implemented. Live sign-in, a production deployment and integration proposals are not verified or deployed. [Product and Phase 1 exits](product.md) · [Threat model and provider gates](security-integrations.md).
 
-## Phase 1.1 implemented local contract
+## Phase 1.2 authentication boundary
+
+[Authentication and operating procedures](authentication.md) cover the private same-origin HTTPS composition, identity-only Google code flow, pre-enrolled owner, PostgreSQL sessions and rate limits, audit, and migration `0002_identity`. The API derives the owner ID from validated session state (or the reserved synthetic workspace in the separate loopback mode); the repository scopes every query and write and PostgreSQL enforces same-owner links. No provider token enters the browser or CRM database. New private records must have non-null owner keys, repository scoping and cross-owner negative tests. The GEP-style frontend composes a private session gate with the existing workspace store and a credentialed repository adapter; demo remains a separate in-memory composition.
+
+## Phase 1.1 implemented local contract (historical baseline)
 
 The proposed production architecture below remains the target, not the deployed state. Phase 1.1 implements only the synthetic-data local stack. `backend/src/careersync` separates HTTP, validated input/output models, the CRM application service, the SQLAlchemy repository and persistence models. The API acquires one session per request; writes commit before success is returned. Application and task writes lock the same parent application row, verify the target revision on edits, and write activity in the same transaction. A stage change never writes task rows. Independent hold and archive states do not change the stage or task completion. Archived records are readable but excluded from Today and must be restored before editing.
 

@@ -1,12 +1,19 @@
+import os
+
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from careersync.config import database_url
+from careersync import identity_models as identity_models
+from careersync.config import database_url, private_database_url
 from careersync.models import Base
 
 
 def migrate() -> None:
-    url = database_url()
+    url = (
+        private_database_url()
+        if os.getenv("CAREERSYNC_ENV") == "private"
+        else database_url()
+    )
     if context.is_offline_mode():
         context.configure(url=url, target_metadata=Base.metadata, literal_binds=True)
         with context.begin_transaction():

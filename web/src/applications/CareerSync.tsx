@@ -13,6 +13,9 @@ import {
   ApplicationDetail,
   ApplicationEditor,
 } from "../features/applications/ApplicationDialogs";
+import { SignIn } from "../features/auth/SignIn";
+import { usePrivateSession } from "../features/auth/use-private-session";
+import { privateCRMTransport } from "../repositories/local-crm";
 import { Calendar, EventDetail } from "../features/calendar/Calendar";
 import { SmartInbox } from "../features/inbox/SmartInbox";
 import { Integrations } from "../features/integrations/Integrations";
@@ -21,6 +24,7 @@ import {
   makeStore,
   useChangeMutation,
   useWorkspaceQuery,
+  workspaceApi,
 } from "../repositories/workspace";
 import { CommandSearch } from "./CommandSearch";
 import { getPage } from "./navigation";
@@ -36,7 +40,15 @@ const ApplicationsWorkspace = lazy(async () => ({
     .ApplicationsWorkspace,
 }));
 
-function WorkspaceApp({ local }: { local: boolean }) {
+type Account = { label: string; pending: boolean; logout: () => void };
+
+function WorkspaceApp({
+  local,
+  account,
+}: {
+  local: boolean;
+  account?: Account;
+}) {
   const [page, setPage] = useState(getPage);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -182,6 +194,7 @@ function WorkspaceApp({ local }: { local: boolean }) {
       create={create}
       feedback={feedback}
       local={local}
+      account={account}
     >
       {isError && (
         <div className="empty" role="alert">
@@ -189,7 +202,9 @@ function WorkspaceApp({ local }: { local: boolean }) {
             {data
               ? "Showing the last loaded records. Refresh before making changes."
               : local
-                ? "The local database workspace could not load. Check the backend and retry."
+                ? account
+                  ? "The private workspace could not load. Check the backend and retry."
+                  : "The local database workspace could not load. Check the backend and retry."
                 : "The demo workspace could not load."}
           </p>
           <button
@@ -207,7 +222,9 @@ function WorkspaceApp({ local }: { local: boolean }) {
         !isError && (
           <p role="status" className="empty">
             {local
-              ? "Loading local database workspace…"
+              ? account
+                ? "Loading private workspace…"
+                : "Loading local database workspace…"
               : "Loading demo workspace…"}
           </p>
         )
@@ -216,6 +233,7 @@ function WorkspaceApp({ local }: { local: boolean }) {
           {page === "today" && (
             <Today
               workspace={data}
+              privateWorkspace={Boolean(account)}
               openRecord={openRecord}
               openEvent={openEvent}
               commit={commit}
@@ -244,7 +262,7 @@ function WorkspaceApp({ local }: { local: boolean }) {
               page === "calendar" ||
               page === "integrations") && (
               <p className="empty">
-                Provider features are unavailable in local database mode.
+                Provider features are unavailable in this workspace.
               </p>
             )}
           {!local && page === "inbox" && (
@@ -300,7 +318,7 @@ function WorkspaceApp({ local }: { local: boolean }) {
   );
 }
 
-export function CareerSync() {
+function UnauthenticatedMode() {
   const [local] = useState(
     () =>
       import.meta.env.DEV &&
@@ -312,4 +330,79 @@ export function CareerSync() {
       <WorkspaceApp local={local} />
     </Provider>
   );
+}
+
+function PrivateWorkspace({
+  account,
+  csrf,
+  expire,
+  notice,
+}: {
+  account: Account;
+  csrf: string;
+  expire: () => void;
+  notice: string;
+}) {
+  const [store] = useState(() =>
+    makeStore("local", privateCRMTransport(csrf, expire)),
+  );
+  useEffect(
+    () => () => {
+      for (const operation of [
+        ...store.dispatch(workspaceApi.util.getRunningQueriesThunk()),
+        ...store.dispatch(workspaceApi.util.getRunningMutationsThunk()),
+      ])
+        operation.abort();
+      store.dispatch(workspaceApi.util.resetApiState());
+    },
+    [store],
+  );
+  return (
+    <Provider store={store}>
+      {notice && (
+        <p className="auth-workspace-notice" role="alert">
+          {notice}
+        </p>
+      )}
+      <WorkspaceApp local account={account} />
+    </Provider>
+  );
+}
+
+function PrivateMode() {
+  const { view, notice, expire, logout, check } = usePrivateSession();
+  if (view.phase !== "ready")
+    return (
+      <SignIn
+        loading={view.phase === "loading"}
+        unavailable={view.phase === "unavailable"}
+        notice={notice}
+        ending={view.phase === "ending"}
+        logoutFailed={view.phase === "logout-failed"}
+        retry={() => void (view.phase === "logout-failed" ? logout() : check())}
+      />
+    );
+  return (
+    <PrivateWorkspace
+      key={view.session.csrf_token}
+      account={{
+        label: view.session.account,
+        pending: false,
+        logout: () => void logout(),
+      }}
+      csrf={view.session.csrf_token}
+      expire={expire}
+      notice={notice}
+    />
+  );
+}
+
+export function CareerSync() {
+  const mode = import.meta.env.VITE_CAREERSYNC_MODE as string | undefined;
+  if (mode === "private") return <PrivateMode />;
+  if (mode !== undefined && mode !== "demo")
+    return (
+      <SignIn unavailable notice="" retry={() => window.location.reload()} />
+    );
+  return <UnauthenticatedMode />;
 }

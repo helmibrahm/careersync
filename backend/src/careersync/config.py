@@ -31,6 +31,12 @@ def database_url() -> URL:
     return url
 
 
+def private_database_url() -> URL:
+    if not os.environ.get("CAREERSYNC_DATABASE_URL"):
+        raise RuntimeError("Private mode requires explicit database configuration")
+    return database_url()
+
+
 def local_zone() -> ZoneInfo:
     try:
         return ZoneInfo(os.environ.get("CAREERSYNC_TIME_ZONE", "Asia/Kuala_Lumpur"))

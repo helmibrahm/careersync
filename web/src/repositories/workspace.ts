@@ -1,6 +1,11 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
-import { loadLocalCRM, stale, writeLocalCRM } from "./local-crm";
+import {
+  loadLocalCRM,
+  privateCRMTransport,
+  stale,
+  writeLocalCRM,
+} from "./local-crm";
 import { fixtures } from "./fixtures";
 import { demoClock, priorities, stages } from "./model";
 import type {
@@ -13,7 +18,9 @@ import type {
 } from "./model";
 
 type Failure = { message: string };
-type Adapter = { snapshot: Workspace; sequence: number } | { local: true };
+type Adapter =
+  | { snapshot: Workspace; sequence: number }
+  | { local: true; transport?: ReturnType<typeof privateCRMTransport> };
 const failure = (error: unknown) => ({
   error: {
     message:
@@ -230,7 +237,7 @@ export const workspaceApi = createApi({
           return {
             data:
               "local" in adapter
-                ? await loadLocalCRM(signal)
+                ? await loadLocalCRM(signal, adapter.transport)
                 : adapter.snapshot,
           };
         } catch (error) {
@@ -264,7 +271,7 @@ export const workspaceApi = createApi({
             const record = cached?.records.find(
               (item) => item.id === change.id,
             );
-            await writeLocalCRM(change, record, signal);
+            await writeLocalCRM(change, record, signal, adapter.transport);
             return { data: { refreshFailed: await refreshAfterWrite() } };
           }
           adapter.snapshot = modify(adapter, change);
@@ -293,10 +300,13 @@ export const workspaceApi = createApi({
   }),
 });
 
-export function makeStore(mode: "demo" | "local" = "demo") {
+export function makeStore(
+  mode: "demo" | "local" = "demo",
+  transport?: ReturnType<typeof privateCRMTransport>,
+) {
   const adapter: Adapter =
     mode === "local"
-      ? { local: true }
+      ? { local: true, transport }
       : { snapshot: structuredClone(fixtures), sequence: 0 };
   return configureStore({
     reducer: { [workspaceApi.reducerPath]: workspaceApi.reducer },
