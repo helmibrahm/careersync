@@ -1,6 +1,31 @@
-# CareerSync — Phase 0 architecture, ADRs and contracts
+# CareerSync — architecture, ADRs and contracts
 
-**Status:** Proposed, December 10, 2026. This is not a deployed system, a schema, or an implementation. Contracts and versions below are candidates; nothing was installed, compatibility-tested, or migrated. [Product and Phase 1 exits](product.md) · [Threat model and provider gates](security-integrations.md).
+**Status:** Phase 1.1 local CRM is implemented. The later production architecture and integration proposals are not implemented or deployed. [Product and Phase 1 exits](product.md) · [Threat model and provider gates](security-integrations.md).
+
+## Phase 1.1 implemented local contract
+
+The proposed production architecture below remains the target, not the deployed state. Phase 1.1 implements only the synthetic-data local stack. `backend/src/careersync` separates HTTP, validated input/output models, the CRM application service, the SQLAlchemy repository and persistence models. The API acquires one session per request; writes commit before success is returned. Application and task writes lock the same parent application row, verify the target revision on edits, and write activity in the same transaction. A stage change never writes task rows. Independent hold and archive states do not change the stage or task completion. Archived records are readable but excluded from Today and must be restored before editing.
+
+Alembic `0001_crm` creates `companies`, `applications`, `tasks`, and `application_events`, with UUID primary keys, foreign keys, PostgreSQL `timestamptz`, stage/priority/deadline constraints and indexes for application relations, open tasks and history. Entity timestamps serialize in UTC. The local database is a single synthetic workspace, not a tenant or owner security boundary: there is no owner row, request-supplied owner ID, session or placeholder production authentication. Any later authenticated migration must establish owner keys and scope queries before real data is admitted.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health`, `/ready`, `/openapi.json` | Liveness, database revision readiness and OpenAPI |
+| POST, GET | `/api/v1/companies`, `/api/v1/companies/{id}` | Create and read a company |
+| GET, POST | `/api/v1/applications` | List by UUID cursor or create; optional inline company and initial task are atomic |
+| GET, PATCH | `/api/v1/applications/{id}` | Retrieve or edit fields, including stage, hold and archive |
+| POST | `/api/v1/applications/{id}/tasks` | Add a follow-up |
+| GET, PATCH | `/api/v1/applications/{id}/tasks/{task_id}` | Read, edit, complete or reopen a specific task |
+| GET | `/api/v1/applications/{id}/next-action`, `/history` (same application prefix) | Next action and newest-first cursor-paged events |
+| GET | `/api/v1/today` | Overdue, today and upcoming dated worklists in the configured local timezone |
+
+PATCH requires the revision ETag in `If-Match`; effective task changes also advance the application aggregate revision. A missing `If-Match` returns `428`; a stale revision returns `412`. The generated OpenAPI JSON remains available; browser documentation pages are disabled to keep third-party scripts off the CRM origin. Reopen the editor after reviewing the refreshed record. Task deadlines are either an ISO date (end of day in the workspace timezone) or a timezone-aware RFC 3339 timestamp, with input years 1900 through 2199. Elapsed timestamps are overdue even on the same local date. The server chooses next action by priority (high → normal → low), deadline (undated last), then UUID. Today excludes completed, undated and archived work, but retains due tasks for held applications. The browser exposes date-only editing and preserves timed deadlines unless their date is changed. Application stages retain all nine approved values.
+
+The adapter reads application pages, recent history and Today into one RTK Query cache. The local worklist is not intended for a large catalog; Today buckets currently have no pagination, and the browser loads only the first history page per application. Persistent notes, contact records, request-idempotency keys, authenticated ownership and a production deployment are deferred. Neither mode can access provider accounts. Local API startup rejects environments other than `local-development`; run it only with the supplied loopback configuration. The demo production build remains synthetic.
+
+Backend checks, from `backend/` with Python 3.14: `python -m pip install --require-hashes -r requirements-dev.lock`, `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy`, `python -m pip_audit --require-hashes -r requirements-dev.lock`, and `python -m pytest`. To exercise PostgreSQL integration, use a disposable synthetic database: set `CAREERSYNC_DATABASE_URL` and `CAREERSYNC_TEST_DATABASE_URL` to its psycopg URL, run `python -m alembic upgrade head` and `python -m alembic check`, then run pytest. Do not downgrade an existing database for a migration test.
+
+Local verification: 13 backend tests, 20 frontend unit/component tests and 19 Playwright browser tests passed during native verification. The Compose acceptance repeated all 13 backend tests against PostgreSQL 18.7 and the real CRM browser workflow against the containerized API. The pinned Linux image built, Alembic upgraded a fresh database to `0001_crm` with no schema drift, both services were healthy, and `/health` and `/ready` returned HTTP 200. The fictional company, application, two tasks, five activity events and next action matched exactly after restarting both containers against the same named volume. The API published only `127.0.0.1:8000`; PostgreSQL published no ports and was attached to the internal data network. Dependency audit, Ruff and mypy passed in the disposable CI test container. Its temporary tool mount permits execution and has a higher memory limit for checks; neither change applies to the running API service.
 
 ## Architecture and decision records
 

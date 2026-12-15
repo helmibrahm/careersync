@@ -15,23 +15,33 @@ export const priorities = ["high", "normal", "low"] as const;
 export type TaskDraft = {
   title: string;
   due: string;
+  dueAt?: string;
   priority: (typeof priorities)[number];
 };
-export type Task = TaskDraft & { id: string; completed: boolean };
+export type Task = TaskDraft & {
+  id: string;
+  completed: boolean;
+  version?: number;
+};
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 export function compareTasks(a: Task, b: Task) {
   return (
     priorities.indexOf(a.priority) - priorities.indexOf(b.priority) ||
     Number(!a.due) - Number(!b.due) ||
     compareText(a.due, b.due) ||
+    compareText(a.dueAt ?? "\uffff", b.dueAt ?? "\uffff") ||
     compareText(a.id, b.id)
   );
 }
 export function nextTask({
   tasks,
+  nextActionId,
 }: {
   tasks: readonly Task[];
+  nextActionId?: string | null;
 }): Task | undefined {
+  if (nextActionId !== undefined)
+    return tasks.find((task) => task.id === nextActionId);
   return tasks.filter((task) => !task.completed).sort(compareTasks)[0];
 }
 export type Draft = {
@@ -44,6 +54,8 @@ export type Draft = {
 export type Application = Draft & {
   id: string;
   updated: string;
+  version?: number;
+  nextActionId?: string | null;
   archived: boolean;
   held: boolean;
   tasks: Task[];
@@ -75,15 +87,34 @@ export type AgendaEvent = {
 };
 export type Workspace = {
   records: Application[];
+  localToday?: { date: string; queue: { recordId: string; task: Task }[] };
   inbox: InboxItem[];
   events: AgendaEvent[];
 };
 export type Change =
-  | { type: "save"; id?: string; draft: Draft; initialTask?: TaskDraft }
+  | {
+      type: "save";
+      id?: string;
+      version?: number;
+      draft: Draft;
+      initialTask?: TaskDraft;
+    }
   | { type: "stage"; id: string; stage: Stage }
   | { type: "hold"; id: string; held: boolean }
-  | { type: "task-save"; id: string; taskId?: string; draft: TaskDraft }
-  | { type: "task-status"; id: string; taskId: string; completed: boolean }
+  | {
+      type: "task-save";
+      id: string;
+      taskId?: string;
+      version?: number;
+      draft: TaskDraft;
+    }
+  | {
+      type: "task-status";
+      id: string;
+      taskId: string;
+      version?: number;
+      completed: boolean;
+    }
   | { type: "archive" | "restore"; id: string }
   | { type: "note"; id: string; text: string }
   | {

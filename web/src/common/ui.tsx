@@ -135,6 +135,7 @@ export function InlineAction({
             if (
               task?.id !== original?.id ||
               task?.title !== original?.title ||
+              task?.version !== original?.version ||
               task?.due !== original?.due ||
               task?.priority !== original?.priority ||
               task?.completed
@@ -152,9 +153,11 @@ export function InlineAction({
                     type: "task-save",
                     id: record.id,
                     taskId: original?.id,
+                    version: original?.version,
                     draft: {
                       title,
                       due: original?.due ?? "",
+                      dueAt: original?.dueAt,
                       priority: original?.priority ?? "normal",
                     },
                   },
@@ -166,6 +169,7 @@ export function InlineAction({
                       type: "task-status",
                       id: record.id,
                       taskId: original.id,
+                      version: original.version,
                       completed: true,
                     },
                     "Task completed.",

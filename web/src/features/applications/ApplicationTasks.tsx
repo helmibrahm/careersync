@@ -18,6 +18,7 @@ export function ApplicationTasks({
   const [editor, setEditor] = useState<{
     draft: TaskDraft;
     taskId?: string;
+    version?: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,9 +30,14 @@ export function ApplicationTasks({
   function start(trigger: HTMLButtonElement, task?: Task) {
     editorTrigger.current = trigger;
     const draft = task
-      ? { title: task.title, due: task.due, priority: task.priority }
+      ? {
+          title: task.title,
+          due: task.due,
+          dueAt: task.dueAt,
+          priority: task.priority,
+        }
       : blank;
-    setEditor({ taskId: task?.id, draft });
+    setEditor({ taskId: task?.id, version: task?.version, draft });
     setError("");
     setAnnouncement("");
   }
@@ -78,6 +84,7 @@ export function ApplicationTasks({
                 type: "task-save",
                 id: record.id,
                 taskId: editor.taskId,
+                version: editor.version,
                 draft: editor.draft,
               },
               message,
@@ -115,7 +122,11 @@ export function ApplicationTasks({
               onChange={(event) =>
                 setEditor({
                   ...editor,
-                  draft: { ...editor.draft, due: event.target.value },
+                  draft: {
+                    ...editor.draft,
+                    due: event.target.value,
+                    dueAt: undefined,
+                  },
                 })
               }
             />
@@ -215,6 +226,7 @@ export function ApplicationTasks({
                           type: "task-status",
                           id: record.id,
                           taskId: task.id,
+                          version: task.version,
                           completed: !task.completed,
                         },
                         message,

@@ -1,6 +1,6 @@
 # CareerSync
 
-CareerSync is a recruitment workspace for one job seeker. It brings applications, interviews and follow-ups together so the next action doesn't get buried in a spreadsheet, email thread or calendar. The project is designed for self-hosting. This alpha is a local frontend prototype, not a deployable CRM.
+CareerSync is a recruitment workspace for one job seeker. It brings applications, interviews and follow-ups together so the next action doesn't get buried in a spreadsheet, email thread or calendar. The project is designed for self-hosting. Phase 1.1 adds a persistent CRM for loopback-only development. It is not ready to deploy or to store real recruitment records.
 
 ![CareerSync Today with fictional follow-ups and interviews in the dark interface](docs/screenshots/today.png)
 
@@ -23,7 +23,22 @@ npm ci --ignore-scripts --engine-strict
 npm run dev
 ```
 
-Open `http://127.0.0.1:4178/`. The dev server binds only to loopback. If port 4178 is occupied, it fails rather than silently binding elsewhere. Stop the server before running Playwright; tests start an isolated server on the same port.
+Open `http://127.0.0.1:4178/` for the synthetic demo. The dev server binds only to loopback. If port 4178 is occupied, it fails rather than silently binding elsewhere. Stop the server before running Playwright; tests start an isolated server on the same port.
+
+### Run the local database-backed CRM
+
+With a running local Docker Engine and Docker Compose, copy `dev.env.example` to `.env` and set a unique local-only database password. From the repository root:
+
+```sh
+docker compose config --quiet
+docker compose up -d --wait db
+docker compose build api
+docker compose run --rm api python -m alembic upgrade head
+docker compose up -d --wait api
+docker compose ps
+```
+
+Run the Vite development server as above, then open `http://127.0.0.1:4178/?mode=local`. The browser talks to the API through the Vite proxy. The API binds to host loopback on port 8000; PostgreSQL has no host port. Visit `http://127.0.0.1:8000/openapi.json` for the contract or `/ready` to check connectivity and migration state. Enter fictional records only. Use `docker compose stop` to stop this project without deleting records; do not use `down -v` to stop it.
 
 ### Run the checks
 
@@ -44,13 +59,13 @@ Or use an existing Chrome installation by setting `PLAYWRIGHT_CHANNEL=chrome` fo
 
 ## Frontend architecture and roadmap
 
-React, strict TypeScript and Vite power the frontend. `web/src/applications/` composes the shell and routes; `web/src/features/` owns feature UI and controllers; `web/src/repositories/` owns the model and in-memory adapter. One RTK Query cache backs Today, Table, Pipeline and the record drawer. The next action is derived from open tasks, not stored twice.
+React, strict TypeScript and Vite power the frontend. `web/src/applications/` composes the shell and routes; `web/src/features/` owns feature UI and controllers; `web/src/repositories/` owns the model and in-memory adapter. One RTK Query cache backs Today, Table, Pipeline and the record drawer in either mode. The manual CRM uses the API adapter; it does not fall back to fixtures. The next action is derived from open tasks, not stored twice.
 
-Phase 0 and 0.1 establish the design and prototype. The next step is manual CRM: persist an application and follow-up, show them on Today, and preserve the task when the application moves stages. The planned backend is a FastAPI modular monolith with PostgreSQL, migrations and a single-owner authentication boundary. None of that backend is implemented in this alpha.
+Phase 0 and 0.1 establish the design and prototype. Phase 1.1 implements manual CRM in a FastAPI modular monolith with PostgreSQL and Alembic. Use `CAREERSYNC_LOCAL_E2E=1 npm run test:e2e` from `web/` to exercise it with an already migrated local backend. See [architecture](docs/architecture.md#phase-11-implemented-local-contract) for backend verification commands and limitations.
 
 ## Privacy and limits
 
-Use fictional data only. Reloading resets records; only display preferences persist. There is no production API, sign-in, AI integration or background automation. Gmail review, a Telegram companion and Google Calendar writes are proposals, not live integrations. The security design calls for separate demo data, least-privilege provider access and explicit approval for external writes.
+Use fictional data only. Reloading resets demo records; local database records survive reload. There is no authenticated production mode, sign-in, AI integration or background automation. Notes, calendar and inbox are demo features only in Phase 1.1. Gmail review, a Telegram companion and Google Calendar writes are proposals, not live integrations. The security design calls for separate demo data, least-privilege provider access and explicit approval for external writes.
 
 ## Project documentation
 

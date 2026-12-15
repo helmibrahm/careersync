@@ -97,12 +97,14 @@ export function Shell({
   create,
   children,
   feedback,
+  local = false,
 }: {
   page: Page;
   navigate: (page: Page) => void;
   search: () => void;
   create: () => void;
   children: ReactNode;
+  local?: boolean;
   feedback: { message: string; error: boolean; seq: number };
 }) {
   const [collapsed, setCollapsed] = usePreference(
@@ -152,10 +154,12 @@ export function Shell({
         <div className="rail-footer">
           <span className="demo-indicator" aria-hidden="true" />
           {collapsed ? (
-            <span className="sr-only">Fictional demo</span>
+            <span className="sr-only">
+              {local ? "Local database" : "Fictional demo"}
+            </span>
           ) : (
             <span>
-              <strong>Fictional demo</strong>
+              <strong>{local ? "Local database" : "Fictional demo"}</strong>
               <small>Local only</small>
             </span>
           )}
@@ -237,8 +241,11 @@ export function Shell({
             <ChevronRight size={13} aria-hidden="true" />
             <strong>{current.name}</strong>
           </div>
-          <span className="mobile-demo" title="Fictional demo">
-            Demo
+          <span
+            className="mobile-demo"
+            title={local ? "Local database" : "Fictional demo"}
+          >
+            {local ? "Local DB" : "Demo"}
           </span>
           <div className="utility-actions">
             <button
@@ -285,7 +292,11 @@ export function Shell({
       {mobile && (
         <Modal
           title="Navigation"
-          description="CareerSync · Fictional demo"
+          description={
+            local
+              ? "CareerSync · Local database"
+              : "CareerSync · Fictional demo"
+          }
           close={restoreMenu}
           kind="mobile-drawer"
           closeLabel="Close navigation"
