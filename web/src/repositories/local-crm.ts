@@ -100,6 +100,7 @@ async function request<T>(
               : "The local CRM API could not process this request.";
     throw new RequestError(response.status, message);
   }
+  if (response.status === 204) return undefined as T;
   if (!response.headers.get("content-type")?.includes("application/json")) {
     throw new RequestError(
       0,
@@ -108,6 +109,8 @@ async function request<T>(
   }
   return (await response.json()) as T;
 }
+
+export { request as localCRMTransport };
 
 function stageLabel(stage: Lowercase<Stage>) {
   const label = stages.find((item) => item.toLowerCase() === stage);

@@ -31,12 +31,13 @@ from .contracts import (
     TaskView,
     TodayView,
 )
+from .gmail_api import register_gmail
 from .identity_models import LOCAL_OWNER, Owner
 from .repository import CRMRepository
 from .service import CRM, Problem
 
 PREFIX = "/api/v1"
-REVISION = "0002_identity"
+REVISION = "0005_gmail_fixture_epoch"
 LOG = logging.getLogger(__name__)
 ORIGINS = frozenset(
     f"http://{host}:{port}"
@@ -373,6 +374,7 @@ def create_app(
     def today(crm: Service) -> TodayView:
         return crm.today()
 
+    register_gmail(router, access, fixture_sync=private is None)
     app.include_router(router)
     if auth:
         app.include_router(auth.router())

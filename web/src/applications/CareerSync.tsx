@@ -18,6 +18,7 @@ import { usePrivateSession } from "../features/auth/use-private-session";
 import { privateCRMTransport } from "../repositories/local-crm";
 import { Calendar, EventDetail } from "../features/calendar/Calendar";
 import { SmartInbox } from "../features/inbox/SmartInbox";
+import { GmailInbox } from "../features/inbox/GmailInbox";
 import { Integrations } from "../features/integrations/Integrations";
 import { Today } from "../features/today/Today";
 import {
@@ -257,21 +258,28 @@ function WorkspaceApp({
               />
             </Suspense>
           )}
-          {local &&
-            (page === "inbox" ||
-              page === "calendar" ||
-              page === "integrations") && (
-              <p className="empty">
-                Provider features are unavailable in this workspace.
-              </p>
-            )}
+          {local && page === "calendar" && (
+            <p className="empty">
+              Provider features are unavailable in this workspace.
+            </p>
+          )}
+          {local && page === "inbox" && (
+            <GmailInbox
+              fixtures={!account}
+              records={data.records}
+              workspaceReady={!isError && !isFetching}
+              open={openRecord}
+            />
+          )}
           {!local && page === "inbox" && (
             <SmartInbox workspace={data} open={openRecord} commit={commit} />
           )}
           {!local && page === "calendar" && (
             <Calendar events={data.events} open={openEvent} />
           )}
-          {!local && page === "integrations" && <Integrations />}
+          {page === "integrations" && (
+            <Integrations database={local} fixtures={local && !account} />
+          )}
         </>
       )}
       {overlay?.kind === "search" && (

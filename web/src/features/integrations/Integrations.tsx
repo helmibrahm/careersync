@@ -7,6 +7,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Badge, PageHeading } from "../../common/ui";
+import { useGmailReviewQuery } from "../../repositories/workspace";
 
 const providers = [
   {
@@ -41,19 +42,26 @@ const providers = [
     description: "No model is configured. The workspace works without AI.",
   },
 ];
-export function Integrations() {
+export function Integrations({
+  database = false,
+  fixtures = false,
+}: { database?: boolean; fixtures?: boolean } = {}) {
+  const { data, isError, isLoading } = useGmailReviewQuery(undefined, {
+    skip: !database,
+  });
   return (
     <>
       <PageHeading
         title="Integrations"
-        description="See what is and isn’t connected in the local prototype."
+        description="See what is and isn’t connected in this workspace."
         action={<Badge>Preview only</Badge>}
       />
       <div className="section-banner">
         <LockKeyhole size={17} aria-hidden="true" />
         <span>
-          No sign-in, credentials, background monitoring or live sync. The
-          workspace only uses fictional demo fixtures.
+          {database
+            ? "Sign-in does not grant mailbox access. Live integrations and background sync are disabled."
+            : "No sign-in, credentials, background monitoring or live sync. The workspace only uses fictional demo fixtures."}
         </span>
       </div>
       <section className="panel providers" aria-labelledby="providers-heading">
@@ -74,7 +82,24 @@ export function Integrations() {
                 <h3>
                   {name} <span>{kind}</span>
                 </h3>
-                <p>{description}</p>
+                <p>
+                  {database && name === "Gmail"
+                    ? fixtures
+                      ? "Smart Inbox can process fictional messages in the local database."
+                      : "The private workspace has no mailbox connection."
+                    : description}
+                </p>
+                {fixtures && name === "Gmail" && (
+                  <p className="subtext">
+                    {isLoading
+                      ? "Checking fictional sync status…"
+                      : isError
+                        ? "Fictional sync status is unavailable."
+                        : data?.last_sync_at
+                          ? `Last fictional sync: ${new Date(data.last_sync_at).toLocaleString()}`
+                          : "No fictional sync yet."}
+                  </p>
+                )}
               </div>
               <Badge>{state}</Badge>
             </li>
