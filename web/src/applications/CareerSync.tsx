@@ -58,7 +58,16 @@ function WorkspaceApp({
     error: false,
     seq: 0,
   });
-  const { data, isError, isFetching, refetch } = useWorkspaceQuery();
+  const { data, isError, isFetching, refetch } = useWorkspaceQuery(undefined, {
+    pollingInterval: local && page === "today" && !overlay ? 60_000 : 0,
+  });
+  const previousPage = useRef(page);
+  useEffect(() => {
+    const returningToToday =
+      previousPage.current !== "today" && page === "today";
+    previousPage.current = page;
+    if (local && returningToToday) void refetch();
+  }, [local, page, refetch]);
   const [change] = useChangeMutation({ selectFromResult: () => ({}) });
   const canWrite = useRef(!local);
   useLayoutEffect(() => {
@@ -301,6 +310,7 @@ function WorkspaceApp({
         <ApplicationDetail
           key={record.id}
           record={record}
+          taskZone={data?.localToday?.zone}
           close={close}
           edit={() => setOverlay({ kind: "edit", id: record.id })}
           commit={commit}

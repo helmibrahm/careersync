@@ -29,6 +29,16 @@ class Stage(StrEnum):
     withdrawn = "withdrawn"
 
 
+class TaskCategory(StrEnum):
+    general = "general"
+    recruiter_follow_up = "recruiter_follow_up"
+    interview_preparation = "interview_preparation"
+    interview = "interview"
+    assessment = "assessment"
+    document_submission = "document_submission"
+    application_deadline = "application_deadline"
+
+
 class Priority(StrEnum):
     high = "high"
     normal = "normal"
@@ -102,6 +112,7 @@ class CompanyCreate(Input):
 
 class TaskCreate(Input):
     title: Title
+    category: TaskCategory = TaskCategory.general
     priority: Priority = Priority.normal
     due_date: DeadlineDate | None = None
     due_at: DeadlineTime | None = None
@@ -110,11 +121,14 @@ class TaskCreate(Input):
     def single_deadline(self) -> Self:
         if self.due_date is not None and self.due_at is not None:
             raise ValueError("Specify one deadline")
+        if self.category == TaskCategory.interview and self.due_at is None:
+            raise ValueError("An interview needs a date and time")
         return self
 
 
 class TaskPatch(Input):
     title: Title = Field(default_factory=lambda: "unused")
+    category: TaskCategory = TaskCategory.general
     priority: Priority = Priority.normal
     due_date: DeadlineDate | None = None
     due_at: DeadlineTime | None = None
@@ -165,6 +179,7 @@ class CompanyView(Entity):
 class TaskView(Entity):
     application_id: UUID
     title: str
+    category: TaskCategory
     priority: Priority
     due_date: date | None
     due_at: datetime | None
@@ -209,4 +224,6 @@ class TodayView(Output):
     time_zone: str
     overdue: list[TaskView]
     today: list[TaskView]
+    tomorrow: list[TaskView]
     upcoming: list[TaskView]
+    undated: list[TaskView]

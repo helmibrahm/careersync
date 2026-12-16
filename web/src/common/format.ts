@@ -33,8 +33,18 @@ const local = (value: string) =>
 export const shortDate = (value: string) => dayFormat.format(local(value));
 export const fullDate = (value: string) => longFormat.format(local(value));
 export const time = (value: string) => timeFormat.format(local(value));
-export function dayKey(value: string) {
-  const parts = keyFormat.formatToParts(local(value));
+export function dayKey(value: string, timeZone = zone) {
+  if (value.length === 10) return value;
+  const parts = (
+    timeZone === zone
+      ? keyFormat
+      : new Intl.DateTimeFormat("en-CA", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        })
+  ).formatToParts(local(value));
   return ["year", "month", "day"]
     .map((kind) => parts.find((part) => part.type === kind)?.value)
     .join("-");

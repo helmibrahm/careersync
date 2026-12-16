@@ -12,7 +12,26 @@ export const stages = [
 export type Stage = (typeof stages)[number];
 export type Activity = { text: string; at: string };
 export const priorities = ["high", "normal", "low"] as const;
+export const taskCategories = {
+  general: "General action",
+  recruiter_follow_up: "Recruiter follow-up",
+  interview_preparation: "Interview preparation",
+  interview: "Upcoming interview",
+  assessment: "Technical assessment",
+  document_submission: "Document submission",
+  application_deadline: "Application deadline",
+} as const;
+export type TaskCategory = keyof typeof taskCategories;
+export const taskGroups = [
+  "overdue",
+  "today",
+  "tomorrow",
+  "upcoming",
+  "undated",
+] as const;
+export type TaskGroup = (typeof taskGroups)[number];
 export type TaskDraft = {
+  category?: TaskCategory;
   title: string;
   due: string;
   dueAt?: string;
@@ -21,6 +40,7 @@ export type TaskDraft = {
 export type Task = TaskDraft & {
   id: string;
   completed: boolean;
+  completedAt?: string;
   version?: number;
 };
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -87,7 +107,11 @@ export type AgendaEvent = {
 };
 export type Workspace = {
   records: Application[];
-  localToday?: { date: string; queue: { recordId: string; task: Task }[] };
+  localToday?: {
+    date: string;
+    zone: string;
+    groups: Record<TaskGroup, { recordId: string; task: Task }[]>;
+  };
   inbox: InboxItem[];
   events: AgendaEvent[];
 };

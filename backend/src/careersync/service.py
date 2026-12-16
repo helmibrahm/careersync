@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -7,6 +7,7 @@ from .contracts import (
     ApplicationPatch,
     ApplicationView,
     EventView,
+    TaskCategory,
     TaskCreate,
     TaskPatch,
     TaskView,
@@ -220,6 +221,11 @@ class CRM:
             and changes.get("due_at", task.due_at) is not None
         ):
             raise Problem(422, "invalid_field", "Specify one deadline.")
+        if (
+            changes.get("category", task.category) == TaskCategory.interview
+            and changes.get("due_at", task.due_at) is None
+        ):
+            raise Problem(422, "invalid_field", "An interview needs a date and time.")
         completed = changes.pop("completed", task.completed_at is not None)
         effective = [
             key for key, value in changes.items() if getattr(task, key) != value
@@ -268,11 +274,18 @@ class CRM:
         now = utc_now()
         local_date = now.astimezone(self.zone).date()
         view = TodayView(
-            date=local_date, time_zone=self.zone.key, overdue=[], today=[], upcoming=[]
+            date=local_date,
+            time_zone=self.zone.key,
+            overdue=[],
+            today=[],
+            tomorrow=[],
+            upcoming=[],
+            undated=[],
         )
         for task in order_tasks(self.repo.worklist(), self.zone):
             due = deadline(task, self.zone)
             if due is None:
+                view.undated.append(TaskView.model_validate(task))
                 continue
             day = due.astimezone(self.zone).date()
             bucket = (
@@ -280,6 +293,8 @@ class CRM:
                 if day < local_date or (task.due_at is not None and due < now)
                 else view.today
                 if day == local_date
+                else view.tomorrow
+                if day == local_date + timedelta(days=1)
                 else view.upcoming
             )
             bucket.append(TaskView.model_validate(task))

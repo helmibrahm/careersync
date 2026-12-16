@@ -10,6 +10,7 @@ export function Modal({
   kind = "",
   initialFocus,
   closeLabel = "Close dialog",
+  onRestoreFocus,
 }: {
   title: string;
   description: string;
@@ -18,6 +19,7 @@ export function Modal({
   kind?: string;
   initialFocus?: string;
   closeLabel?: string;
+  onRestoreFocus?: () => void;
 }) {
   return (
     <Dialog.Root
@@ -39,7 +41,10 @@ export function Modal({
             )
               event.preventDefault();
           }}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            onRestoreFocus?.();
+          }}
           onOpenAutoFocus={(event) => {
             const match =
               initialFocus &&

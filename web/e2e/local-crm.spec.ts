@@ -10,7 +10,8 @@ test("local CRM persists tasks, stage and activity across browser reload", async
     process.env.CAREERSYNC_LOCAL_E2E !== "1",
     "Requires real local API and a synthetic PostgreSQL database",
   );
-  const ready = await request.get("http://127.0.0.1:8000/ready");
+  const api = `http://127.0.0.1:${process.env.CAREERSYNC_LOCAL_API_PORT || "8000"}`;
+  const ready = await request.get(`${api}/ready`);
   expect(ready.ok()).toBeTruthy();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -37,7 +38,7 @@ test("local CRM persists tasks, stage and activity across browser reload", async
   await editor.getByRole("button", { name: "Create application" }).click();
   const response = await created;
   expect(response.status()).toBe(201);
-  const url = `http://127.0.0.1:8000${response.headers().location}`;
+  const url = `${api}${response.headers().location}`;
   const open = () =>
     page.getByRole("button", { name: role, exact: true }).first().click();
   await open();

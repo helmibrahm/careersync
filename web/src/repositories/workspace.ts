@@ -53,7 +53,13 @@ function validateDraft(draft: Draft): Draft {
   return trimmed;
 }
 
-function validateTask({ title, due, priority }: TaskDraft): TaskDraft {
+function validateTask({
+  title,
+  due,
+  dueAt,
+  priority,
+  category,
+}: TaskDraft): TaskDraft {
   if (!title.trim() || title.trim().length > 120)
     fail("Enter a task name up to 120 characters.");
   if (!priorities.includes(priority)) fail("Choose a valid priority.");
@@ -64,7 +70,9 @@ function validateTask({ title, due, priority }: TaskDraft): TaskDraft {
       new Date(due).toISOString().slice(0, 10) !== due)
   )
     fail("Enter a valid due date.");
-  return { title: title.trim(), due, priority };
+  if (category === "interview" && !dueAt)
+    fail("An interview needs a date and time.");
+  return { title: title.trim(), due, dueAt, priority, category };
 }
 
 function modify(
@@ -194,7 +202,13 @@ function modify(
       if (!previous) return fail("Task not found.");
       if (previous.completed !== change.completed) {
         const tasks = record.tasks.map((task) =>
-          task === previous ? { ...task, completed: change.completed } : task,
+          task === previous
+            ? {
+                ...task,
+                completed: change.completed,
+                completedAt: change.completed ? at : undefined,
+              }
+            : task,
         );
         updated = update(
           record,
