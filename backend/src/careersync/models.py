@@ -12,7 +12,13 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    column_property,
+    mapped_column,
+    relationship,
+)
 
 
 def utc_now() -> datetime:
@@ -57,6 +63,12 @@ class Application(Record, Owned, Base):
     on_hold: Mapped[bool] = mapped_column(default=False)
     archived: Mapped[bool] = mapped_column(default=False)
     version: Mapped[int] = mapped_column(default=1)
+    job_description: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
+    interview_preparation: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
     tasks: Mapped[list[Task]] = relationship(
         back_populates="application", lazy="selectin", order_by="Task.id"
     )
@@ -85,6 +97,10 @@ class Task(Record, Owned, Base):
     application: Mapped[Application] = relationship(back_populates="tasks")
     title: Mapped[str] = mapped_column(String(120))
     category: Mapped[str] = mapped_column(String(24), server_default="general")
+    round_details: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
+    round_status = column_property(round_details["status"].astext)
     priority: Mapped[str] = mapped_column(String(6))
     due_date: Mapped[date | None]
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -104,10 +120,19 @@ class Task(Record, Owned, Base):
             name="task_category",
         ),
         CheckConstraint(
-            "category <> 'interview' OR due_at IS NOT NULL", name="task_interview_time"
+            "category <> 'interview' OR due_at IS NOT NULL OR round_details IS NOT NULL",
+            name="task_interview_time",
         ),
         CheckConstraint(
             "due_date IS NULL OR due_at IS NULL", name="task_single_deadline"
+        ),
+        CheckConstraint(
+            """round_details IS NULL OR (category = 'interview' AND due_date IS NULL
+AND coalesce(round_details->>'status', '') IN ('planned','scheduled','rescheduled','completed','cancelled')
+AND (round_details->>'status' <> 'planned' OR due_at IS NULL)
+AND (round_details->>'status' IN ('planned','cancelled') OR due_at IS NOT NULL)
+AND ((round_details->>'status' = 'completed') = (completed_at IS NOT NULL)))""",
+            name="task_round_shape",
         ),
         CheckConstraint("version > 0 AND length(btrim(title)) > 0", name="task_valid"),
         Index(
@@ -128,6 +153,9 @@ class ApplicationEvent(Owned, Base):
     )
     type: Mapped[str] = mapped_column(String(32))
     changed_fields: Mapped[list[str]] = mapped_column(JSONB)
+    interview_schedule: Mapped[dict[str, str | None] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     stage_before: Mapped[str | None] = mapped_column(String(20))
     stage_after: Mapped[str | None] = mapped_column(String(20))
     __table_args__ = (

@@ -30,6 +30,7 @@ export function ApplicationTasks({
   const [editor, setEditor] = useState<{
     draft: TaskDraft;
     time: string;
+    managed: boolean;
     taskId?: string;
     version?: number;
   } | null>(null);
@@ -60,6 +61,7 @@ export function ApplicationTasks({
     setEditor({
       taskId: task?.id,
       version: task?.version,
+      managed: !!task?.roundStatus,
       draft,
       time: task?.dueAt ? taskTime(task.dueAt, timeZone) : "",
     });
@@ -162,7 +164,14 @@ export function ApplicationTasks({
           </label>
           <label>
             Category
+            {editor.managed && (
+              <span className="subtext">
+                This is an interview round. Use Interview Hub to change its
+                status and details.
+              </span>
+            )}
             <select
+              disabled={editor.managed}
               value={editor.draft.category ?? "general"}
               onChange={(event) => {
                 const category = (
@@ -186,6 +195,7 @@ export function ApplicationTasks({
             Due date
             <input
               type="date"
+              required={editor.managed}
               value={editor.draft.due}
               onChange={(event) =>
                 setEditor({
@@ -202,6 +212,7 @@ export function ApplicationTasks({
             Due time ({timeZone})
             <input
               type="time"
+              required={editor.managed}
               value={editor.time}
               onChange={(event) =>
                 setEditor({ ...editor, time: event.target.value })
@@ -211,6 +222,7 @@ export function ApplicationTasks({
           <label>
             Priority
             <select
+              disabled={editor.managed}
               value={editor.draft.priority}
               onChange={(event) => {
                 const priority = priorities.find(

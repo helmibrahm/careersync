@@ -180,6 +180,7 @@ class TaskView(Entity):
     application_id: UUID
     title: str
     category: TaskCategory
+    round_status: str | None = None
     priority: Priority
     due_date: date | None
     due_at: datetime | None
@@ -187,11 +188,18 @@ class TaskView(Entity):
     version: int
 
 
+class InterviewSchedule(BaseModel):
+    round_id: UUID
+    before: AwareDatetime | None
+    after: AwareDatetime | None
+
+
 class EventView(Output):
     id: UUID
     occurred_at: datetime
     type: str
     changed_fields: list[str]
+    interview_schedule: InterviewSchedule | None = None
     stage_before: Stage | None
     stage_after: Stage | None
 

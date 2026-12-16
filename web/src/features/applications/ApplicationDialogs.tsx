@@ -13,6 +13,7 @@ import type {
   TaskDraft,
 } from "../../repositories/model";
 
+import { InterviewHub } from "./InterviewHub";
 import { ApplicationTasks } from "./ApplicationTasks";
 
 export function ApplicationEditor({
@@ -206,6 +207,7 @@ function DetailEntries({ entries }: { entries: Activity[] }) {
       {entries.map((entry, index) => (
         <li key={`${entry.at}-${index}`}>
           <p>{entry.text}</p>
+          {entry.detail && <p className="subtext">{entry.detail}</p>}
           <time dateTime={entry.at}>
             <span>{shortDate(entry.at)}</span>
             {" · "}
@@ -234,7 +236,14 @@ export function ApplicationDetail({
   const [error, setError] = useState(false);
   const [recordError, setRecordError] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const sections = ["Overview", "Activity", "Tasks", "Notes"] as const;
+  const sections = [
+    "Overview",
+    "Interview Hub",
+    "Job description",
+    "Activity",
+    "Tasks",
+    "Notes",
+  ] as const;
   const [section, setSection] = useState<(typeof sections)[number]>("Overview");
   const action = nextTask(record);
   const state = record.archived
@@ -406,6 +415,15 @@ export function ApplicationDetail({
               </button>
             </div>
           </>
+        )}
+        {(section === "Interview Hub" || section === "Job description") && (
+          <InterviewHub
+            key={section}
+            section={section}
+            record={record}
+            commit={commit}
+            timeZone={taskZone}
+          />
         )}
         {section === "Tasks" && (
           <ApplicationTasks

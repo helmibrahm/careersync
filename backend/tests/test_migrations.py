@@ -91,7 +91,7 @@ def test_migration_requires_explicit_synthetic_adoption_and_preserves_records(
     with migrated_database.connect() as conn:
         assert (
             conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0006_task_category"
+            == "0007_interview_hub"
         )
 
 
@@ -285,3 +285,49 @@ def test_explicit_gmail_approval_creates_one_application_and_task(migrated_datab
         current = local.get(f"/api/v1/applications/{application['id']}").json()
         assert current["stage"] == "applied"
         assert [item["title"] for item in current["tasks"]] == ["Prepare for interview"]
+
+
+def test_interview_hub_upgrades_command_centre_task_in_place(migrated_database):
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, "0006_task_category")
+    company, app, task = uuid4(), uuid4(), uuid4()
+    owner = "00000000-0000-4000-8000-000000000001"
+    with migrated_database.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO companies (id, owner_id, name, created_at, updated_at) VALUES (:id, :owner, 'Fictional Migration', now(), now())"
+            ),
+            {"id": company, "owner": owner},
+        )
+        conn.execute(
+            text("""INSERT INTO applications (id, owner_id, company_id, role_title, stage, location, on_hold, archived, version, created_at, updated_at)
+                     VALUES (:id, :owner, :company, 'Fictional Engineer', 'applied', '', false, false, 3, now(), now())"""),
+            {"id": app, "company": company, "owner": owner},
+        )
+        conn.execute(
+            text("""INSERT INTO tasks (id, owner_id, application_id, title, category, priority, due_at, version, created_at, updated_at)
+                     VALUES (:id, :owner, :app, 'Fictional panel', 'interview', 'normal', '2040-01-01 16:01:00+00', 2, now(), now())"""),
+            {"id": task, "app": app, "owner": owner},
+        )
+        before = conn.execute(
+            text("SELECT category, title, due_at, version FROM tasks WHERE id=:id"),
+            {"id": task},
+        ).one()
+    command.upgrade(cfg, "head")
+    command.check(cfg)
+    with migrated_database.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT category, title, due_at, version, round_details FROM tasks WHERE id=:id"
+            ),
+            {"id": task},
+        ).one()
+        assert tuple(row) == (*before, None)
+        assert tuple(
+            conn.execute(
+                text(
+                    "SELECT stage, version, job_description, interview_preparation FROM applications WHERE id=:id"
+                ),
+                {"id": app},
+            ).one()
+        ) == ("applied", 3, None, None)
