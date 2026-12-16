@@ -1,4 +1,10 @@
-import { ArrowUpRight, CalendarDays, Check, Clock } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  Clock,
+  CalendarClock,
+} from "lucide-react";
 import { useRef } from "react";
 import { dayKey, fullDate, shortDate, time } from "../../common/format";
 import {
@@ -8,8 +14,25 @@ import {
   StageBadge,
 } from "../../common/ui";
 import type { Commit, OpenEvent, OpenRecord } from "../../common/ui";
-import { compareTasks, demoClock, demoDate } from "../../repositories/model";
+import {
+  demoClock,
+  demoDate,
+  taskCategories,
+  taskGroups,
+} from "../../repositories/model";
 import type { Workspace } from "../../repositories/model";
+
+import { Modal } from "../../common/Modal";
+import { taskDeadline } from "../../common/task-dates";
+import { useToday } from "./use-today";
+
+const labels = {
+  overdue: "Overdue",
+  today: "Today",
+  tomorrow: "Tomorrow",
+  upcoming: "Upcoming",
+  undated: "No due date",
+};
 
 export function Today({
   workspace,
@@ -25,23 +48,11 @@ export function Today({
   commit: Commit;
 }) {
   const queueHeading = useRef<HTMLHeadingElement>(null);
-  const active = workspace.records.filter((record) => !record.archived);
+  const { state, events } = useToday(workspace, commit);
+  const { date, zone, groups, editing, pending, error } = state;
   const worklist = workspace.localToday;
-  const date = worklist?.date ?? demoDate;
-  const queue = (
-    worklist
-      ? worklist.queue.flatMap(({ recordId, task }) => {
-          const record = active.find((row) => row.id === recordId);
-          return record ? [{ record, task }] : [];
-        })
-      : active.flatMap((record) =>
-          record.tasks
-            .filter(
-              (task) => !task.completed && task.due && task.due <= demoDate,
-            )
-            .map((task) => ({ record, task })),
-        )
-  ).sort((a, b) => compareTasks(a.task, b.task));
+  const count = taskGroups.reduce((sum, key) => sum + groups[key].length, 0);
+  const scheduleTrigger = useRef<HTMLButtonElement>(null);
   const agenda = workspace.events
     .filter((event) => dayKey(event.starts) === demoDate)
     .sort((a, b) => a.starts.localeCompare(b.starts));
@@ -100,81 +111,116 @@ export function Today({
         >
           <div className="section-heading">
             <h2 id="queue-heading" ref={queueHeading} tabIndex={-1}>
-              Next actions <span className="numeric-tag">{queue.length}</span>
+              Next actions <span className="numeric-tag">{count}</span>
             </h2>
-            <p>Tasks due today or earlier.</p>
+            <p>{zone} · Open tasks by deadline</p>
           </div>
-          {queue.length ? (
-            <>
-              <div className="queue-labels">
-                <span>APPLICATION</span>
-                <span>NEXT ACTION</span>
-                <span>DUE</span>
-              </div>
-              <ul className="queue-list">
-                {queue.map(({ record, task }) => (
-                  <li key={task.id}>
-                    <div className="queue-role">
-                      <OpenRecordButton record={record} open={openRecord} />
-                      <span className="subtext">{record.company}</span>
-                      <div className="stage-cell">
-                        <StageBadge stage={record.stage} />
-                        {record.held && (
-                          <span className="subtext">On hold</span>
-                        )}
+          {taskGroups.map((key) => (
+            <section
+              className="command-group"
+              aria-labelledby={`today-${key}`}
+              key={key}
+            >
+              <h3
+                id={`today-${key}`}
+                className={
+                  key === "overdue" && groups[key].length
+                    ? "command-overdue"
+                    : undefined
+                }
+              >
+                {labels[key]}{" "}
+                <span className="numeric-tag">{groups[key].length}</span>
+              </h3>
+              {groups[key].length ? (
+                <ul className="queue-list">
+                  {groups[key].map(({ record, task }) => (
+                    <li key={task.id}>
+                      <div className="queue-role">
+                        <OpenRecordButton record={record} open={openRecord} />
+                        <span className="subtext">{record.company}</span>
+                        <div className="stage-cell">
+                          <StageBadge stage={record.stage} />
+                          {record.held && (
+                            <span className="subtext">On hold</span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="queue-action">
-                      <InlineAction
-                        record={record}
-                        task={task}
-                        commit={commit}
-                        onTriggerRemoved={() => queueHeading.current?.focus()}
-                      />
-                      {task.priority === "high" && (
-                        <span className="subtext priority">High priority</span>
-                      )}
-                    </div>
-                    <div className="queue-end">
-                      <time className="due" dateTime={task.due}>
-                        <Clock size={13} aria-hidden="true" />
-                        {task.due === date
-                          ? "Today"
-                          : `${shortDate(task.due)}${task.due.slice(0, 4) === date.slice(0, 4) ? "" : ` ${task.due.slice(0, 4)}`}`}
-                      </time>
-                      <button
-                        className="icon-button task-complete"
-                        type="button"
-                        aria-label={`Complete task: ${task.title}`}
-                        title="Complete task"
-                        onClick={async (event) => {
-                          const button = event.currentTarget;
-                          if (
-                            (await commit(
-                              {
-                                type: "task-status",
-                                id: record.id,
-                                taskId: task.id,
-                                version: task.version,
-                                completed: true,
-                              },
-                              "Task completed.",
-                            )) &&
-                            !button.isConnected
-                          )
-                            queueHeading.current?.focus();
-                        }}
-                      >
-                        <Check size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="empty">You’re caught up. No tasks are due.</p>
-          )}
+                      <div className="queue-action">
+                        <InlineAction
+                          record={record}
+                          task={task}
+                          commit={commit}
+                          onTriggerRemoved={() => queueHeading.current?.focus()}
+                          onEditingChange={(active) =>
+                            events.pin(task.id, active ? key : undefined)
+                          }
+                        />
+                        <span
+                          className={`subtext${task.priority === "high" ? " priority" : ""}`}
+                        >
+                          {taskCategories[task.category ?? "general"]} ·{" "}
+                          {task.priority === "high"
+                            ? "High"
+                            : task.priority === "low"
+                              ? "Low"
+                              : "Normal"}{" "}
+                          priority
+                        </span>
+                      </div>
+                      <div className="queue-end">
+                        {task.due ? (
+                          <time
+                            className="due"
+                            dateTime={task.dueAt ?? task.due}
+                          >
+                            <Clock size={13} aria-hidden="true" />
+                            {taskDeadline(task.due, task.dueAt, zone, date)}
+                          </time>
+                        ) : (
+                          <span className="subtext">No due date</span>
+                        )}
+                        <div className="command-actions">
+                          <button
+                            className="icon-button task-reschedule"
+                            type="button"
+                            disabled={pending}
+                            aria-label={`Reschedule task: ${task.title}`}
+                            title="Reschedule task"
+                            onClick={(event) => {
+                              scheduleTrigger.current = event.currentTarget;
+                              events.begin({ record, task });
+                            }}
+                          >
+                            <CalendarClock size={16} aria-hidden="true" />
+                          </button>
+                          <button
+                            className="icon-button task-complete"
+                            type="button"
+                            disabled={pending}
+                            aria-label={`Complete task: ${task.title}`}
+                            title="Complete task"
+                            onClick={async (event) => {
+                              const button = event.currentTarget;
+                              if (await events.complete({ record, task }))
+                                requestAnimationFrame(() => {
+                                  if (!button.isConnected)
+                                    queueHeading.current?.focus();
+                                });
+                            }}
+                          >
+                            <Check size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="command-empty">No tasks.</p>
+              )}
+            </section>
+          ))}
           <div className="panel-foot">
             <a href="#applications" className="text-link">
               View all applications{" "}
@@ -183,6 +229,37 @@ export function Today({
           </div>
         </section>
         <div className="today-side">
+          <section className="worklist" aria-labelledby="command-agenda">
+            <div className="section-heading">
+              <h2 id="command-agenda">Interviews and assessments</h2>
+              <p>Today and the next seven days · {zone}</p>
+            </div>
+            {state.agenda.length ? (
+              <ul className="agenda-list command-agenda">
+                {state.agenda.map(({ record, task }) => (
+                  <li key={task.id}>
+                    <button type="button" onClick={() => openRecord(record.id)}>
+                      <span>
+                        <strong>{task.title}</strong>
+                        <small>
+                          {record.company} ·{" "}
+                          {taskCategories[task.category ?? "general"]}
+                        </small>
+                      </span>
+                      <time dateTime={task.dueAt ?? task.due}>
+                        {taskDeadline(task.due, task.dueAt, zone, date)}
+                      </time>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty">
+                No upcoming interviews or assessment deadlines.
+              </p>
+            )}
+          </section>
           {!worklist && (
             <section className="worklist" aria-labelledby="agenda-heading">
               <div className="section-heading">
@@ -252,6 +329,66 @@ export function Today({
           </a>
         </p>
       </div>
+      {editing && (
+        <Modal
+          title="Reschedule task"
+          description={`${editing.task.title} · ${zone}`}
+          close={events.close}
+          initialFocus="input[type=date]"
+          onRestoreFocus={() => {
+            if (scheduleTrigger.current?.isConnected)
+              scheduleTrigger.current.focus();
+            else queueHeading.current?.focus();
+          }}
+        >
+          <form
+            className="editor-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void events.save();
+            }}
+          >
+            <label>
+              Due date
+              <input
+                type="date"
+                value={editing.due}
+                onChange={(event) => events.change("due", event.target.value)}
+              />
+            </label>
+            <label>
+              Due time
+              <input
+                type="time"
+                value={editing.time}
+                onChange={(event) => events.change("time", event.target.value)}
+              />
+            </label>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="task-actions">
+              <button
+                type="button"
+                className="button secondary"
+                disabled={pending}
+                onClick={events.close}
+              >
+                Cancel
+              </button>
+              <button
+                className="button primary"
+                type="submit"
+                disabled={pending}
+              >
+                Save schedule
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

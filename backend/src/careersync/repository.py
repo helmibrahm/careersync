@@ -83,7 +83,6 @@ class CRMRepository:
                     Task.owner_id == self.owner_id,
                     Application.archived.is_(False),
                     Task.completed_at.is_(None),
-                    Task.due_date.is_not(None) | Task.due_at.is_not(None),
                 )
             )
         )

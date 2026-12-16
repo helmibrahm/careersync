@@ -84,6 +84,7 @@ class Task(Record, Owned, Base):
     application_id: Mapped[UUID] = mapped_column(index=True)
     application: Mapped[Application] = relationship(back_populates="tasks")
     title: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(24), server_default="general")
     priority: Mapped[str] = mapped_column(String(6))
     due_date: Mapped[date | None]
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -97,6 +98,14 @@ class Task(Record, Owned, Base):
             name="fk_tasks_owned_parent",
         ),
         CheckConstraint("priority IN ('high','normal','low')", name="task_priority"),
+        CheckConstraint(
+            "category IN ('general','recruiter_follow_up','interview_preparation',"
+            "'interview','assessment','document_submission','application_deadline')",
+            name="task_category",
+        ),
+        CheckConstraint(
+            "category <> 'interview' OR due_at IS NOT NULL", name="task_interview_time"
+        ),
         CheckConstraint(
             "due_date IS NULL OR due_at IS NULL", name="task_single_deadline"
         ),

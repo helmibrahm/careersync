@@ -1,4 +1,4 @@
-import { stages } from "./model";
+import { stages, taskGroups } from "./model";
 import type {
   Application,
   Change,
@@ -9,6 +9,7 @@ import type {
 } from "./model";
 
 type WireTask = {
+  category?: Task["category"];
   id: string;
   application_id: string;
   version: number;
@@ -41,9 +42,7 @@ type Page<T> = { items: T[]; next_cursor: string | null };
 type Worklist = {
   date: string;
   time_zone: string;
-  overdue: WireTask[];
-  today: WireTask[];
-};
+} & Partial<Record<(typeof taskGroups)[number], WireTask[]>>;
 
 class RequestError extends Error {
   constructor(
@@ -124,7 +123,9 @@ function taskView(task: WireTask, zone: string): Task {
     version: task.version,
     title: task.title,
     priority: task.priority,
+    category: task.category ?? "general",
     completed: task.completed_at !== null,
+    completedAt: task.completed_at ?? undefined,
     due:
       task.due_date ??
       (task.due_at
@@ -216,21 +217,33 @@ export async function loadLocalCRM(
     );
     records.push(...batch);
   }
-  const queue = [...worklist.overdue, ...worklist.today].map((task) => ({
-    recordId: task.application_id,
-    task: taskView(task, worklist.time_zone),
-  }));
+  const group = (key: (typeof taskGroups)[number]) =>
+    (worklist[key] ?? []).map((task) => ({
+      recordId: task.application_id,
+      task: taskView(task, worklist.time_zone),
+    }));
   return {
     records,
     inbox: [],
     events: [],
-    localToday: { date: worklist.date, queue },
+    localToday: {
+      date: worklist.date,
+      zone: worklist.time_zone,
+      groups: {
+        overdue: group("overdue"),
+        today: group("today"),
+        tomorrow: group("tomorrow"),
+        upcoming: group("upcoming"),
+        undated: group("undated"),
+      },
+    },
   };
 }
 
 function taskPayload(draft: TaskDraft) {
   return {
     title: draft.title,
+    ...(draft.category === undefined ? {} : { category: draft.category }),
     priority: draft.priority,
     due_date: draft.dueAt ? null : draft.due || null,
     due_at: draft.dueAt ?? null,

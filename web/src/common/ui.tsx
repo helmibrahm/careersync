@@ -76,11 +76,13 @@ export function InlineAction({
   commit,
   task = nextTask(record),
   onTriggerRemoved,
+  onEditingChange,
 }: {
   record: Application;
   commit: Commit;
   task?: Task;
   onTriggerRemoved?: () => void;
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const [draft, setDraft] = useState<{
     task: Task | undefined;
@@ -93,6 +95,7 @@ export function InlineAction({
   const end = (message?: string) => {
     setDraft(null);
     setError(message);
+    onEditingChange?.(false);
     requestAnimationFrame(() => {
       if (button.current?.isConnected) button.current.focus();
       else onTriggerRemoved?.();
@@ -119,6 +122,7 @@ export function InlineAction({
         onClick={() => {
           setError(undefined);
           setDraft({ task, title: task?.title ?? "", label });
+          onEditingChange?.(true);
         }}
       >
         <span>{task?.title || "Add a task"}</span>
@@ -137,6 +141,8 @@ export function InlineAction({
               task?.title !== original?.title ||
               task?.version !== original?.version ||
               task?.due !== original?.due ||
+              task?.dueAt !== original?.dueAt ||
+              task?.category !== original?.category ||
               task?.priority !== original?.priority ||
               task?.completed
             ) {
@@ -158,6 +164,7 @@ export function InlineAction({
                       title,
                       due: original?.due ?? "",
                       dueAt: original?.dueAt,
+                      category: original?.category,
                       priority: original?.priority ?? "normal",
                     },
                   },

@@ -37,7 +37,7 @@ from .repository import CRMRepository
 from .service import CRM, Problem
 
 PREFIX = "/api/v1"
-REVISION = "0005_gmail_fixture_epoch"
+REVISION = "0006_task_category"
 LOG = logging.getLogger(__name__)
 ORIGINS = frozenset(
     f"http://{host}:{port}"

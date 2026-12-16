@@ -199,7 +199,7 @@ test("clearing a due action keeps keyboard focus in Today", async ({
   await editor.fill("");
   await editor.press("Enter");
   await expect(
-    page.getByRole("button", { name: "Product Designer", exact: true }),
+    page.getByText("Review portfolio walkthrough", { exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: /Next actions/ }),
@@ -273,8 +273,10 @@ test("a stale inline draft cannot rename the next task after drawer completion",
     page.getByText("Review portfolio walkthrough", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("Gather panel questions", { exact: true }),
-  ).toHaveCount(0);
+    page
+      .getByRole("region", { name: /^No due date/ })
+      .getByText("Gather panel questions", { exact: true }),
+  ).toBeVisible();
 });
 
 test("saving an inline edit that removes the filtered row returns focus to search", async ({
@@ -417,6 +419,7 @@ test("detail task edits, completion and reopening update the queue", async ({
 }) => {
   await page.goto("/");
   await page
+    .getByRole("region", { name: /^Today \d/ })
     .getByRole("button", { name: "Product Designer", exact: true })
     .click();
   const detail = page.getByRole("dialog", { name: "Product Designer" });
@@ -446,6 +449,7 @@ test("detail task edits, completion and reopening update the queue", async ({
     page.getByText("Share updated case study", { exact: true }),
   ).toHaveCount(0);
   await page
+    .getByRole("region", { name: /^Today \d/ })
     .getByRole("button", { name: "Product Designer", exact: true })
     .click();
   await detail.getByRole("button", { name: "Tasks", exact: true }).click();

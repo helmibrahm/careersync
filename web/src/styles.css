@@ -930,3 +930,73 @@ main:focus {
   padding: 8px 16px;
   color: var(--amber);
 }
+
+/* Command centre: one worklist, separated by deadline groups. */
+.command-group {
+  border-top: 1px solid var(--rules);
+}
+.command-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.command-empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding-bottom: 10px;
+}
+.command-overdue,
+.command-group .command-overdue ~ .queue-list .due {
+  color: var(--amber);
+}
+.command-group .due {
+  white-space: normal;
+  min-width: 0;
+}
+.command-group h3:not(.command-overdue) ~ .queue-list .due {
+  color: var(--muted);
+}
+.command-group .queue-end {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.task-reschedule {
+  border-color: var(--control);
+}
+.command-actions {
+  display: flex;
+  gap: 4px;
+}
+.command-agenda button > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.command-agenda button > time {
+  white-space: normal;
+  text-align: right;
+}
+.task-group-heading {
+  font-size: 13px;
+  margin-top: 10px;
+  color: var(--muted);
+}
+@media (max-width: 650px) {
+  .command-group .queue-end {
+    justify-content: space-between;
+  }
+  .command-actions .icon-button,
+  .task-list .task-actions .icon-button {
+    width: 44px;
+    min-height: 44px;
+  }
+  .command-group .inline-trigger {
+    min-height: 44px;
+  }
+  .command-group .queue-role .record-link {
+    min-height: 44px;
+  }
+}

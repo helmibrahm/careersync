@@ -80,7 +80,9 @@ export function ApplicationEditor({
                 version,
                 draft,
                 initialTask:
-                  !record && initialTask.title.trim() ? initialTask : undefined,
+                  !record && initialTask.title.trim()
+                    ? { ...initialTask, category: "recruiter_follow_up" }
+                    : undefined,
               },
               record ? "Application saved." : "Application created.",
             )
@@ -219,11 +221,13 @@ export function ApplicationDetail({
   close,
   edit,
   commit,
+  taskZone,
 }: {
   record: Application;
   close: () => void;
   edit: () => void;
   commit: Commit;
+  taskZone?: string;
 }) {
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
@@ -404,7 +408,11 @@ export function ApplicationDetail({
           </>
         )}
         {section === "Tasks" && (
-          <ApplicationTasks record={record} commit={commit} />
+          <ApplicationTasks
+            record={record}
+            commit={commit}
+            timeZone={taskZone}
+          />
         )}
         {section === "Notes" && (
           <section className="detail-section">
