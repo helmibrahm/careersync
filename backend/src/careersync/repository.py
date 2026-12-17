@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select, tuple_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, undefer
 
 from .models import Application, ApplicationEvent, Company, Task
 
@@ -28,6 +28,18 @@ class CRMRepository:
             .unique()
             .one_or_none()
         )
+
+    def hub_application(self, id: UUID) -> Application | None:
+        query = (
+            select(Application)
+            .where(Application.owner_id == self.owner_id, Application.id == id)
+            .options(
+                undefer(Application.job_description),
+                undefer(Application.interview_preparation),
+                joinedload(Application.tasks).undefer(Task.round_details),
+            )
+        )
+        return self.session.scalars(query).unique().one_or_none()
 
     def task(self, application_id: UUID, task_id: UUID) -> Task | None:
         return self.session.scalar(
@@ -83,6 +95,8 @@ class CRMRepository:
                     Task.owner_id == self.owner_id,
                     Application.archived.is_(False),
                     Task.completed_at.is_(None),
+                    Task.round_status.is_(None)
+                    | Task.round_status.in_(("scheduled", "rescheduled")),
                 )
             )
         )

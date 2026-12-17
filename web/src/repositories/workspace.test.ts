@@ -125,3 +125,102 @@ describe("fictional workspace repository", () => {
     query.unsubscribe();
   });
 });
+
+it("rejects reclassifying a managed demo round through the Tasks mutation", async () => {
+  const store = makeStore();
+  const records = await store
+    .dispatch(workspaceApi.endpoints.workspace.initiate())
+    .unwrap();
+  const id = records.records[0].id;
+  const mutate = (
+    value: Parameters<typeof workspaceApi.endpoints.change.initiate>[0],
+  ) => store.dispatch(workspaceApi.endpoints.change.initiate(value)).unwrap();
+  await mutate({
+    type: "hub-round",
+    id,
+    round: {
+      title: "Fictional Panel",
+      status: "scheduled",
+      timezone: "Asia/Kuala_Lumpur",
+      due_at: "2040-01-03T00:00:00Z",
+      interview_type: "panel",
+      location: "",
+      interviewer_notes: "",
+      feedback: "",
+      follow_up: "",
+    },
+  });
+  const round = (
+    await store
+      .dispatch(workspaceApi.endpoints.interviewHub.initiate(id))
+      .unwrap()
+  ).rounds[0];
+  await expect(
+    mutate({
+      type: "task-save",
+      id,
+      taskId: round.id,
+      version: round.version,
+      draft: {
+        title: round.title,
+        due: "",
+        category: "general",
+        priority: "normal",
+      },
+    }),
+  ).rejects.toMatchObject({ message: expect.stringMatching(/interview/i) });
+  expect(
+    workspaceApi.endpoints.workspace
+      .select()(store.getState())
+      .data?.records[0].tasks.find((t) => t.id === round.id),
+  ).toMatchObject({ category: "interview", dueAt: round.due_at });
+  await mutate({
+    type: "task-save",
+    id,
+    taskId: round.id,
+    version: round.version,
+    draft: {
+      title: "Fictional panel renamed",
+      due: "2040-01-03",
+      dueAt: round.due_at!,
+      priority: "normal",
+    },
+  });
+  expect(
+    workspaceApi.endpoints.workspace
+      .select()(store.getState())
+      .data?.records[0].tasks.find((t) => t.id === round.id),
+  ).toMatchObject({ category: "interview" });
+  await expect(
+    mutate({
+      type: "task-status",
+      id,
+      taskId: round.id,
+      version: round.version,
+      completed: true,
+    }),
+  ).rejects.toMatchObject({ message: expect.stringMatching(/interview/i) });
+  await mutate({
+    type: "task-status",
+    id,
+    taskId: round.id,
+    version: round.version + 1,
+    completed: true,
+  });
+  await expect(
+    mutate({
+      type: "task-status",
+      id,
+      taskId: round.id,
+      version: round.version + 1,
+      completed: false,
+    }),
+  ).rejects.toMatchObject({ message: expect.stringMatching(/interview/i) });
+  await mutate({
+    type: "task-status",
+    id,
+    taskId: round.id,
+    version: round.version + 2,
+    completed: false,
+  });
+});

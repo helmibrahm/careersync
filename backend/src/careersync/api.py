@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -32,12 +33,13 @@ from .contracts import (
     TodayView,
 )
 from .gmail_api import register_gmail
+from .hub_contracts import HubView, JobDescription, Preparation, RoundDraft, RoundView
 from .identity_models import LOCAL_OWNER, Owner
 from .repository import CRMRepository
 from .service import CRM, Problem
 
 PREFIX = "/api/v1"
-REVISION = "0006_task_category"
+REVISION = "0007_interview_hub"
 LOG = logging.getLogger(__name__)
 ORIGINS = frozenset(
     f"http://{host}:{port}"
@@ -45,6 +47,16 @@ ORIGINS = frozenset(
     for port in (4178, 8000)
 )
 MAX_BODY = 32768
+# A Hub document can contain large Unicode fields, including JSON-escaped
+# supplementary codepoints. Keep the larger ceiling scoped to these routes.
+UUID_SEGMENT = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+HUB_BODY_ROUTES = {
+    "PUT": re.compile(
+        rf"{PREFIX}/applications/{UUID_SEGMENT}/hub/(?:description|preparation|rounds/{UUID_SEGMENT})"
+    ),
+    "POST": re.compile(rf"{PREFIX}/applications/{UUID_SEGMENT}/hub/rounds"),
+}
+MAX_HUB_BODY = 512 * 1024
 
 
 def problem(
@@ -109,9 +121,14 @@ class LocalRequests:
                 )
             else:
                 body = bytearray()
+                route = HUB_BODY_ROUTES.get(request.method)
+                budget = (
+                    MAX_HUB_BODY
+                    if route and route.fullmatch(request.url.path)
+                    else MAX_BODY
+                )
                 async for chunk in request.stream():
-                    body.extend(chunk)
-                    if len(body) > MAX_BODY:
+                    if len(body) + len(chunk) > budget:
                         await problem(
                             request,
                             413,
@@ -119,6 +136,7 @@ class LocalRequests:
                             "Request body is too large.",
                         )(scope, receive, send)
                         return
+                    body.extend(chunk)
 
                 async def replay() -> Message:
                     return {
@@ -358,6 +376,70 @@ def create_app(
             )
         stamp(response, item.version)
         return item
+
+    @router.get("/applications/{id}/hub")
+    def hub(id: UUID, response: Response, crm: Service) -> HubView:
+        view = crm.read_hub(id)
+        stamp(response, view.version)
+        return view
+
+    @router.put("/applications/{id}/hub/description")
+    def save_description(
+        id: UUID,
+        payload: JobDescription,
+        response: Response,
+        crm: Service,
+        if_match: Match = None,
+    ) -> HubView:
+        with crm.session.begin():
+            view = crm.save_description(id, payload, if_match)
+        stamp(response, view.version)
+        return view
+
+    @router.delete("/applications/{id}/hub/description")
+    def delete_description(
+        id: UUID, response: Response, crm: Service, if_match: Match = None
+    ) -> HubView:
+        with crm.session.begin():
+            view = crm.save_description(id, None, if_match)
+        stamp(response, view.version)
+        return view
+
+    @router.put("/applications/{id}/hub/preparation")
+    def save_preparation(
+        id: UUID,
+        payload: Preparation,
+        response: Response,
+        crm: Service,
+        if_match: Match = None,
+    ) -> HubView:
+        with crm.session.begin():
+            view = crm.save_preparation(id, payload, if_match)
+        stamp(response, view.version)
+        return view
+
+    @router.post("/applications/{id}/hub/rounds", status_code=201)
+    def add_round(
+        id: UUID, payload: RoundDraft, response: Response, crm: Service
+    ) -> RoundView:
+        with crm.session.begin():
+            view = crm.save_round(id, payload)
+        stamp(response, view.version, f"/applications/{id}/hub/rounds/{view.id}")
+        return view
+
+    @router.put("/applications/{id}/hub/rounds/{task_id}")
+    def edit_round(
+        id: UUID,
+        task_id: UUID,
+        payload: RoundDraft,
+        response: Response,
+        crm: Service,
+        if_match: Match = None,
+    ) -> RoundView:
+        with crm.session.begin():
+            view = crm.save_round(id, payload, task_id, if_match)
+        stamp(response, view.version)
+        return view
 
     @router.get("/applications/{id}/next-action")
     def next_action(id: UUID, crm: Service) -> TaskView | None:

@@ -1,3 +1,5 @@
+import type { Hub, HubChange, RoundDraft } from "./interview-hub";
+
 export const stages = [
   "Interested",
   "Applied",
@@ -10,7 +12,7 @@ export const stages = [
   "Withdrawn",
 ] as const;
 export type Stage = (typeof stages)[number];
-export type Activity = { text: string; at: string };
+export type Activity = { text: string; at: string; detail?: string };
 export const priorities = ["high", "normal", "low"] as const;
 export const taskCategories = {
   general: "General action",
@@ -41,6 +43,7 @@ export type Task = TaskDraft & {
   id: string;
   completed: boolean;
   completedAt?: string;
+  roundStatus?: RoundDraft["status"];
   version?: number;
 };
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -75,6 +78,7 @@ export type Application = Draft & {
   id: string;
   updated: string;
   version?: number;
+  demoHub?: Hub;
   nextActionId?: string | null;
   archived: boolean;
   held: boolean;
@@ -116,6 +120,7 @@ export type Workspace = {
   events: AgendaEvent[];
 };
 export type Change =
+  | HubChange
   | {
       type: "save";
       id?: string;

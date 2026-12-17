@@ -229,14 +229,24 @@ def test_private_and_local_records_are_isolated(private, client, monkeypatch):
     assert local_app_record.status_code == 201
     local_record = local_app_record.json()
     path = f"{BASE}/applications/{local_record['id']}"
+    assert http.get(f"{path}/hub").status_code == 401
     headers = {
         "Origin": ORIGIN,
         "X-CSRF-Token": sign_in(http, monkeypatch)["csrf_token"],
     }
+    assert (
+        http.put(
+            f"{path}/hub/preparation",
+            headers=headers | {"If-Match": local_app_record.headers["etag"]},
+            json={"notes": "fictional"},
+        ).status_code
+        == 404
+    )
     for endpoint in (
         path,
         f"{path}/history",
         f"{path}/next-action",
+        f"{path}/hub",
         f"{path}/tasks/{local_record['tasks'][0]['id']}",
         f"{BASE}/companies/{local_record['company']['id']}",
     ):

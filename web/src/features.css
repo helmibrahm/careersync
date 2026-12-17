@@ -790,6 +790,8 @@ textarea {
   margin-inline: 3px;
 }
 .detail-views.segmented {
+  display: flex;
+  flex-wrap: wrap;
   margin: 17px 0 4px;
   border: 0;
   border-radius: 0;
@@ -1172,5 +1174,113 @@ textarea {
   }
   .inbox-actions {
     gap: 5px;
+  }
+}
+
+/* Application workspace: long user text must never widen the drawer. */
+.app-hub {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.hub-subsection {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+  border-top: 1px solid var(--rules);
+  min-width: 0;
+}
+.hub-subsection h4,
+.hub-checklist h4 {
+  font-weight: 650;
+}
+.hub-text-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.hub-text-list dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.hub-text-list dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+}
+.hub-round {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rules);
+  min-width: 0;
+}
+.hub-round-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.hub-form {
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.hub-form textarea,
+.hub-form input:not([type="checkbox"]),
+.hub-form select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.hub-form textarea {
+  resize: vertical;
+}
+.hub-inline,
+.hub-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hub-inline > label {
+  flex: 1 1 185px;
+  min-width: 0;
+}
+.hub-checklist {
+  display: grid;
+  gap: 8px;
+}
+.hub-check-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.hub-check-view {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.hub-check-view span:first-child {
+  color: var(--muted);
+}
+.hub-round > .button,
+.hub-subsection > .button {
+  justify-self: start;
+}
+@media (max-width: 650px) {
+  .app-hub .button {
+    min-height: 44px;
+  }
+  .hub-check-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .hub-check-row > button {
+    grid-column: 2;
+    justify-self: end;
   }
 }

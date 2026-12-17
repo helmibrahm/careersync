@@ -7,6 +7,8 @@ import {
   stale,
   writeLocalCRM,
 } from "./local-crm";
+import { applyDemoHub, demoHub } from "./interview-hub";
+import type { Hub } from "./interview-hub";
 import { fixtures } from "./fixtures";
 import type { GmailCommand, GmailResult, GmailReviewPage } from "./gmail";
 import { demoClock, priorities, stages } from "./model";
@@ -178,13 +180,65 @@ function modify(
           change.held ? "Application put on hold" : "Application resumed",
         );
       break;
+    case "hub-description":
+    case "hub-preparation":
+    case "hub-round": {
+      const patch = applyDemoHub(
+        record,
+        change,
+        `round-${adapter.sequence + 1}`,
+      );
+      if (patch.event)
+        updated = update(
+          record,
+          { demoHub: patch.hub, tasks: patch.tasks },
+          patch.event,
+        );
+      break;
+    }
     case "task-save": {
       const draft = validateTask(change.draft);
       const previous = record.tasks.find((task) => task.id === change.taskId);
       if (change.taskId && !previous) return fail("Task not found.");
+      if (previous?.roundStatus) {
+        if (
+          (draft.category ?? previous.category) !== "interview" ||
+          !draft.dueAt ||
+          draft.priority !== "normal" ||
+          previous.version !== change.version
+        )
+          return fail(
+            "Reopen this interview in the Interview Hub before editing it.",
+          );
+        if (
+          record.tasks.some(
+            (t) =>
+              t.id !== previous.id &&
+              t.category === "interview" &&
+              t.title.toLowerCase() === draft.title.toLowerCase() &&
+              (t.roundStatus || t.dueAt === draft.dueAt),
+          )
+        )
+          return fail("An interview with that name already exists.");
+      }
       const tasks = previous
         ? record.tasks.map((task) =>
-            task === previous ? { ...task, ...draft } : task,
+            task === previous
+              ? {
+                  ...task,
+                  ...draft,
+                  ...(task.roundStatus
+                    ? {
+                        category: "interview" as const,
+                        version: (task.version ?? 0) + 1,
+                        roundStatus:
+                          !task.completed && task.dueAt !== draft.dueAt
+                            ? "rescheduled"
+                            : task.roundStatus,
+                      }
+                    : {}),
+                }
+              : task,
           )
         : [
             ...record.tasks,
@@ -200,13 +254,21 @@ function modify(
     case "task-status": {
       const previous = record.tasks.find((task) => task.id === change.taskId);
       if (!previous) return fail("Task not found.");
+      if (previous.roundStatus && previous.version !== change.version)
+        return fail("Reopen this interview to review newer changes.");
       if (previous.completed !== change.completed) {
-        const tasks = record.tasks.map((task) =>
+        const tasks = record.tasks.map<Task>((task) =>
           task === previous
             ? {
                 ...task,
                 completed: change.completed,
                 completedAt: change.completed ? at : undefined,
+                ...(task.roundStatus
+                  ? {
+                      version: (task.version ?? 0) + 1,
+                      roundStatus: change.completed ? "completed" : "scheduled",
+                    }
+                  : {}),
               }
             : task,
         );
@@ -245,8 +307,31 @@ function modify(
 export const workspaceApi = createApi({
   reducerPath: "careerWorkspace",
   baseQuery: fakeBaseQuery<Failure>(),
-  tagTypes: ["GmailReview", "Workspace"],
+  tagTypes: ["GmailReview", "Workspace", "InterviewHub"],
   endpoints: (builder) => ({
+    interviewHub: builder.query<Hub, string>({
+      keepUnusedDataFor: 0,
+      providesTags: (_, __, id) => [{ type: "InterviewHub", id }],
+      queryFn: async (id, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        try {
+          if ("local" in adapter) {
+            const send = adapter.transport ?? localCRMTransport;
+            return {
+              data: await send<Hub>(
+                `/applications/${encodeURIComponent(id)}/hub`,
+                signal,
+              ),
+            };
+          }
+          const record = adapter.snapshot.records.find((r) => r.id === id);
+          if (!record) throw new Error("Application not found.");
+          return { data: demoHub(record) };
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    }),
     gmailReview: builder.query<GmailReviewPage, void>({
       providesTags: ["GmailReview"],
       queryFn: async (_, { extra, signal }) => {
@@ -327,6 +412,11 @@ export const workspaceApi = createApi({
       },
     }),
     change: builder.mutation<{ refreshFailed: boolean }, Change>({
+      invalidatesTags: (_, __, change) =>
+        change.id &&
+        (change.type.startsWith("hub-") || change.type.startsWith("task-"))
+          ? [{ type: "InterviewHub", id: change.id }]
+          : [],
       queryFn: async (change, { extra, dispatch, getState, signal }) => {
         async function refreshAfterWrite(): Promise<boolean> {
           const running = dispatch(
@@ -399,6 +489,7 @@ export function makeStore(
 }
 export const {
   useWorkspaceQuery,
+  useInterviewHubQuery,
   useChangeMutation,
   useGmailReviewQuery,
   useGmailCommandMutation,

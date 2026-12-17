@@ -1,3 +1,5 @@
+import { dayKey } from "../common/format";
+import { taskTime } from "../common/task-dates";
 import { stages, taskGroups } from "./model";
 import type {
   Application,
@@ -9,6 +11,7 @@ import type {
 } from "./model";
 
 type WireTask = {
+  round_status?: Task["roundStatus"] | null;
   category?: Task["category"];
   id: string;
   application_id: string;
@@ -34,6 +37,11 @@ type WireRecord = {
   next_action: WireTask | null;
 };
 type WireEvent = {
+  interview_schedule?: {
+    round_id: string;
+    before: string | null;
+    after: string | null;
+  } | null;
   occurred_at: string;
   type: string;
   stage_after: Lowercase<Stage> | null;
@@ -93,7 +101,7 @@ async function request<T>(
         : response.status === 422
           ? "Some values are invalid. Check the form and try again."
           : response.status === 409
-            ? "Restore the application before editing it."
+            ? "Restore archived applications before editing, or check for a duplicate interview round."
             : response.status === 404
               ? "This record could not be found."
               : "The local CRM API could not process this request.";
@@ -126,6 +134,7 @@ function taskView(task: WireTask, zone: string): Task {
     category: task.category ?? "general",
     completed: task.completed_at !== null,
     completedAt: task.completed_at ?? undefined,
+    roundStatus: task.round_status ?? undefined,
     due:
       task.due_date ??
       (task.due_at
@@ -148,6 +157,18 @@ const eventLabels: Record<string, string> = {
   task_updated: "Task updated",
   task_completed: "Task completed",
   task_reopened: "Task reopened",
+  follow_up_task_created: "Follow-up task created",
+  job_description_saved: "Job description saved",
+  job_description_updated: "Job description updated",
+  job_description_deleted: "Job description deleted",
+  prep_checklist_updated: "Preparation checklist updated",
+  prep_notes_updated: "Preparation notes updated",
+  interview_planned: "Interview round planned",
+  interview_scheduled: "Interview round scheduled",
+  interview_rescheduled: "Interview rescheduled",
+  interview_completed: "Interview completed",
+  interview_cancelled: "Interview cancelled",
+  interview_updated: "Interview round updated",
 };
 
 type Transport = <T>(
@@ -183,6 +204,17 @@ export async function loadLocalCRM(
     rows.push(...next.items);
     cursor = next.next_cursor;
   }
+  const scheduleLabel = (item: WireEvent) => {
+    const schedule = item.interview_schedule;
+    if (
+      !schedule?.after ||
+      !["interview_scheduled", "interview_rescheduled"].includes(item.type)
+    )
+      return undefined;
+    const format = (value: string) =>
+      `${dayKey(value, worklist.time_zone)} ${taskTime(value, worklist.time_zone)}`;
+    return `${schedule.before && schedule.before !== schedule.after ? `${format(schedule.before)} → ` : ""}${format(schedule.after)} · ${worklist.time_zone}`;
+  };
   const records: Application[] = [];
   for (let offset = 0; offset < rows.length; offset += 6) {
     const batch = await Promise.all(
@@ -207,6 +239,7 @@ export async function loadLocalCRM(
           nextActionId: row.next_action?.id ?? null,
           activity: history.items.map((item) => ({
             at: item.occurred_at,
+            detail: scheduleLabel(item),
             text:
               item.type === "stage_changed" && item.stage_after
                 ? `Stage changed to ${stageLabel(item.stage_after)}`
@@ -270,6 +303,36 @@ export async function writeLocalCRM(
     return;
   }
   if (!record) throw new Error("Open an application before changing it.");
+  if (change.type === "hub-description") {
+    await send(
+      `${path}/hub/description`,
+      signal,
+      change.description ? "PUT" : "DELETE",
+      change.description ?? {},
+      change.version,
+    );
+    return;
+  }
+  if (change.type === "hub-preparation") {
+    await send(
+      `${path}/hub/preparation`,
+      signal,
+      "PUT",
+      change.preparation,
+      change.version,
+    );
+    return;
+  }
+  if (change.type === "hub-round") {
+    await send(
+      `${path}/hub/rounds${change.roundId ? `/${change.roundId}` : ""}`,
+      signal,
+      change.roundId ? "PUT" : "POST",
+      change.round,
+      change.version,
+    );
+    return;
+  }
   if (change.type === "task-save" || change.type === "task-status") {
     const payload =
       change.type === "task-save"
