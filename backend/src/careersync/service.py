@@ -116,7 +116,7 @@ class CRM:
             owner_id=self.repo.owner_id,
             company=company,
             **payload.model_dump(
-                exclude={"company_id", "company_name", "initial_task"}
+                exclude={"company_id", "company_name", "initial_task", "initial_cv"}
             ),
         )
         self.session.add(app)

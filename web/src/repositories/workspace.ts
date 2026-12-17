@@ -9,6 +9,14 @@ import {
 } from "./local-crm";
 import { applyDemoHub, demoHub } from "./interview-hub";
 import type { Hub } from "./interview-hub";
+import { cvPages, cvPath, DemoCV, submissionPath } from "./cv";
+import type {
+  CVApplication,
+  CVFilter,
+  CVHistory,
+  CVVersion,
+  CVWrite,
+} from "./cv";
 import { fixtures } from "./fixtures";
 import type { GmailCommand, GmailResult, GmailReviewPage } from "./gmail";
 import { demoClock, priorities, stages } from "./model";
@@ -23,7 +31,7 @@ import type {
 
 type Failure = { message: string; stale?: true };
 type Adapter =
-  | { snapshot: Workspace; sequence: number }
+  | { snapshot: Workspace; sequence: number; cv: DemoCV }
   | { local: true; transport?: ReturnType<typeof privateCRMTransport> };
 const failure = (error: unknown) => ({
   error: {
@@ -144,6 +152,10 @@ function modify(
       notes: [],
       activity: [entry("Application added")],
     };
+    if (change.initialCV) {
+      const text = adapter.cv.record(record.id, change.initialCV, at, true);
+      if (text) record.activity.unshift(entry(text));
+    }
     return { ...current, records: [record, ...current.records] };
   }
   const record = current.records.find((row) => row.id === change.id);
@@ -152,6 +164,14 @@ function modify(
     return fail("Restore this application before changing it.");
   let updated = record;
   switch (change.type) {
+    case "cv-submit": {
+      if ((record.version ?? 1) !== change.version)
+        fail("The application changed. Review the latest record.");
+      const text = adapter.cv.record(record.id, change.draft, at);
+      if (text)
+        updated = update(record, { version: (record.version ?? 1) + 1 }, text);
+      break;
+    }
     case "save": {
       const draft = validateDraft(change.draft);
       updated = update(
@@ -307,8 +327,106 @@ function modify(
 export const workspaceApi = createApi({
   reducerPath: "careerWorkspace",
   baseQuery: fakeBaseQuery<Failure>(),
-  tagTypes: ["GmailReview", "Workspace", "InterviewHub"],
+  tagTypes: [
+    "GmailReview",
+    "Workspace",
+    "InterviewHub",
+    "CVVersions",
+    "CVHistory",
+  ],
   endpoints: (builder) => ({
+    cvVersions: builder.query<CVVersion[], CVFilter>({
+      providesTags: ["CVVersions"],
+      keepUnusedDataFor: 0,
+      queryFn: async (filter, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        try {
+          return {
+            data:
+              "local" in adapter
+                ? await cvPages<CVVersion>(
+                    adapter.transport ?? localCRMTransport,
+                    "/cv-versions",
+                    filter,
+                    signal,
+                  )
+                : adapter.cv.list(filter, adapter.snapshot.records),
+          };
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    }),
+    cvApplications: builder.query<CVApplication[], string>({
+      providesTags: ["CVVersions"],
+      keepUnusedDataFor: 0,
+      queryFn: async (id, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        try {
+          return {
+            data:
+              "local" in adapter
+                ? await cvPages<CVApplication>(
+                    adapter.transport ?? localCRMTransport,
+                    `${cvPath(id)}/applications`,
+                    {},
+                    signal,
+                  )
+                : adapter.cv.associated(id, adapter.snapshot.records),
+          };
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    }),
+    cvHistory: builder.query<CVHistory, string>({
+      providesTags: (_, __, id) => [{ type: "CVHistory", id }],
+      keepUnusedDataFor: 0,
+      queryFn: async (id, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        try {
+          if ("local" in adapter)
+            return {
+              data: await (adapter.transport ?? localCRMTransport)<CVHistory>(
+                submissionPath(id),
+                signal,
+              ),
+            };
+          const record = adapter.snapshot.records.find((row) => row.id === id);
+          if (!record) throw new Error("Application not found.");
+          return { data: adapter.cv.history(id, record.version ?? 1) };
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    }),
+    cvWrite: builder.mutation<null, CVWrite>({
+      invalidatesTags: ["CVVersions", "CVHistory"],
+      queryFn: async (command, { extra, signal }) => {
+        const adapter = extra as Adapter;
+        try {
+          if ("local" in adapter) {
+            const send = adapter.transport ?? localCRMTransport;
+            if (command.kind === "create")
+              await send("/cv-versions", signal, "POST", {
+                ...command.metadata,
+                predecessor_id: command.predecessor,
+              });
+            else
+              await send(
+                cvPath(command.target.id),
+                signal,
+                "PATCH",
+                command.changes,
+                command.target.version,
+              );
+          } else adapter.cv.change(command);
+          return { data: null };
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    }),
     interviewHub: builder.query<Hub, string>({
       keepUnusedDataFor: 0,
       providesTags: (_, __, id) => [{ type: "InterviewHub", id }],
@@ -412,11 +530,31 @@ export const workspaceApi = createApi({
       },
     }),
     change: builder.mutation<{ refreshFailed: boolean }, Change>({
-      invalidatesTags: (_, __, change) =>
-        change.id &&
-        (change.type.startsWith("hub-") || change.type.startsWith("task-"))
-          ? [{ type: "InterviewHub", id: change.id }]
-          : [],
+      invalidatesTags: (_, __, change) => {
+        if (change.type === "cv-submit")
+          return [
+            "CVVersions",
+            { type: "CVHistory", id: change.id },
+            { type: "InterviewHub", id: change.id },
+          ];
+        if (
+          change.type === "save" ||
+          change.type === "archive" ||
+          change.type === "restore"
+        )
+          return ["CVVersions", "CVHistory"];
+        if (
+          change.id &&
+          (change.type.startsWith("hub-") || change.type.startsWith("task-"))
+        )
+          return [
+            { type: "InterviewHub", id: change.id },
+            { type: "CVHistory", id: change.id },
+          ];
+        if (change.id && (change.type === "stage" || change.type === "hold"))
+          return [{ type: "CVHistory", id: change.id }];
+        return [];
+      },
       queryFn: async (change, { extra, dispatch, getState, signal }) => {
         async function refreshAfterWrite(): Promise<boolean> {
           const running = dispatch(
@@ -478,7 +616,7 @@ export function makeStore(
   const adapter: Adapter =
     mode === "local"
       ? { local: true, transport }
-      : { snapshot: structuredClone(fixtures), sequence: 0 };
+      : { snapshot: structuredClone(fixtures), sequence: 0, cv: new DemoCV() };
   return configureStore({
     reducer: { [workspaceApi.reducerPath]: workspaceApi.reducer },
     middleware: (get) =>
@@ -489,6 +627,10 @@ export function makeStore(
 }
 export const {
   useWorkspaceQuery,
+  useCvVersionsQuery,
+  useCvApplicationsQuery,
+  useCvHistoryQuery,
+  useCvWriteMutation,
   useInterviewHubQuery,
   useChangeMutation,
   useGmailReviewQuery,

@@ -135,6 +135,13 @@ class TaskPatch(Input):
     completed: StrictBool = False
 
 
+class CVSubmissionDraft(Input):
+    id: UUID
+    cv_version_id: UUID
+    cv_revision: Annotated[int, Field(strict=True, ge=1)]
+    submitted_on: DeadlineDate
+
+
 class ApplicationCreate(Input):
     company_id: UUID | None = None
     company_name: Name | None = None
@@ -143,6 +150,7 @@ class ApplicationCreate(Input):
     location: Location = ""
     salary: Salary | None = None
     initial_task: TaskCreate | None = None
+    initial_cv: CVSubmissionDraft | None = None
 
     @model_validator(mode="after")
     def single_company(self) -> Self:

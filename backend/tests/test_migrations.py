@@ -91,7 +91,7 @@ def test_migration_requires_explicit_synthetic_adoption_and_preserves_records(
     with migrated_database.connect() as conn:
         assert (
             conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0007_interview_hub"
+            == "0008_cv_versions"
         )
 
 
@@ -331,3 +331,99 @@ def test_interview_hub_upgrades_command_centre_task_in_place(migrated_database):
                 {"id": app},
             ).one()
         ) == ("applied", 3, None, None)
+
+
+def test_cv_migration_preserves_existing_crm_and_refuses_destructive_downgrade(
+    migrated_database,
+):
+    from fastapi.testclient import TestClient
+
+    from careersync.api import create_app
+
+    config = Config("alembic.ini")
+    command.upgrade(config, "0007_interview_hub")
+    with TestClient(create_app(migrated_database.url)) as client:
+        assert client.get("/ready").status_code == 503
+        legacy = client.post(
+            "/api/v1/applications",
+            json={
+                "company_name": "Fictional Orbit",
+                "role_title": "Engineer",
+                "stage": "applied",
+            },
+        )
+        assert legacy.status_code == 201
+        path = legacy.headers["location"]
+        hub = client.get(f"{path}/hub").json()
+        command.upgrade(config, "head")
+        command.check(config)
+        assert client.get("/ready").status_code == 200
+        assert client.get(path).json() == legacy.json()
+        assert client.get(f"{path}/hub").json() == hub
+        assert client.get(f"{path}/cv-submissions").json()["items"] == []
+        assert (
+            client.post(
+                "/api/v1/cv-versions",
+                json={
+                    "name": "Fictional CV",
+                    "label": "v1",
+                    "category": "Cloud Engineering",
+                },
+            ).status_code
+            == 201
+        )
+    with pytest.raises(RuntimeError, match="discard saved CV versions"):
+        command.downgrade(config, "0007_interview_hub")
+    with migrated_database.connect() as conn:
+        assert (
+            conn.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0008_cv_versions"
+        )
+
+
+def test_cv_downgrade_waits_for_in_flight_insert_before_checking_data(
+    migrated_database,
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from time import monotonic, sleep
+
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, "head")
+    id = uuid4()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with migrated_database.begin() as writer:
+            writer.execute(
+                text("""
+                INSERT INTO cv_versions (id, owner_id, name, label, category, filename, notes, retired, version, created_at, updated_at)
+                SELECT :id, id, 'Fictional concurrent CV', 'v1', 'General', '', '', false, 1, now(), now()
+                FROM owners WHERE kind = 'local'
+            """),
+                {"id": id},
+            )
+
+            def downgrade():
+                with pytest.raises(RuntimeError, match="discard saved CV versions"):
+                    command.downgrade(Config("alembic.ini"), "0007_interview_hub")
+
+            future = pool.submit(downgrade)
+            end = monotonic() + 6
+            with migrated_database.connect() as observer:
+                while monotonic() < end and not future.done():
+                    if observer.scalar(
+                        text(
+                            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = 'cv_versions'::regclass AND mode = 'ShareRowExclusiveLock' AND NOT granted)"
+                        )
+                    ):
+                        break
+                    sleep(0.02)
+                else:
+                    pytest.fail(
+                        "Downgrade did not take a write-blocking lock before reading CV data"
+                    )
+        future.result(timeout=10)
+    with migrated_database.connect() as conn:
+        assert conn.scalar(text("SELECT id FROM cv_versions")) == id
+        assert (
+            conn.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0008_cv_versions"
+        )

@@ -119,6 +119,8 @@ export type Workspace = {
   inbox: InboxItem[];
   events: AgendaEvent[];
 };
+import type { SubmissionDraft } from "./cv";
+
 export type Change =
   | HubChange
   | {
@@ -127,7 +129,9 @@ export type Change =
       version?: number;
       draft: Draft;
       initialTask?: TaskDraft;
+      initialCV?: SubmissionDraft;
     }
+  | { type: "cv-submit"; id: string; version: number; draft: SubmissionDraft }
   | { type: "stage"; id: string; stage: Stage }
   | { type: "hold"; id: string; held: boolean }
   | {

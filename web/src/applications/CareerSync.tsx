@@ -16,6 +16,7 @@ import {
 import { SignIn } from "../features/auth/SignIn";
 import { usePrivateSession } from "../features/auth/use-private-session";
 import { privateCRMTransport } from "../repositories/local-crm";
+import { CVLibrary } from "../features/cv-library/CVLibrary";
 import { Calendar, EventDetail } from "../features/calendar/Calendar";
 import { SmartInbox } from "../features/inbox/SmartInbox";
 import { GmailInbox } from "../features/inbox/GmailInbox";
@@ -286,6 +287,7 @@ function WorkspaceApp({
           {!local && page === "calendar" && (
             <Calendar events={data.events} open={openEvent} />
           )}
+          {page === "cv-library" && <CVLibrary openApplication={openRecord} />}
           {page === "integrations" && (
             <Integrations database={local} fixtures={local && !account} />
           )}

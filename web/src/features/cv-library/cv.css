@@ -1,0 +1,146 @@
+.cv-library {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 76rem;
+  min-width: 0;
+}
+.cv-heading,
+.cv-filters,
+.cv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cv-heading {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.35rem;
+}
+.cv-heading h1,
+.cv-row h2 {
+  margin: 0;
+}
+.cv-heading p,
+.cv-row p,
+.cv-history-list p,
+.cv-submissions > p {
+  margin: 0.3rem 0;
+}
+.cv-filters {
+  align-items: end;
+  gap: 1rem;
+}
+.cv-filters label {
+  display: grid;
+  gap: 0.4rem;
+  width: min(22rem, 100%);
+}
+.cv-filters input {
+  border: 1px solid var(--control);
+  background: var(--surface);
+  border-radius: var(--radius);
+  min-height: 40px;
+  padding: 0.45rem 0.7rem;
+}
+.cv-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.cv-filter-buttons button[aria-pressed="true"] {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+.cv-rows,
+.cv-history-list,
+.cv-linked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-row,
+.cv-history-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  border-block-end: 1px solid var(--rules);
+  padding: 0.9rem 0;
+  min-width: 0;
+}
+.cv-rows {
+  border-block-start: 1px solid var(--rules);
+}
+.cv-row h2 {
+  font-size: 1.05rem;
+}
+.cv-row-copy,
+.cv-row-controls,
+.cv-linked,
+.cv-history-list > li > div,
+.cv-submissions {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cv-status {
+  font-weight: 600;
+}
+.cv-note {
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.cv-fields label,
+.cv-fields select,
+.cv-fields input,
+.cv-fields textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.cv-wide {
+  grid-column: 1 / -1;
+}
+.cv-linked {
+  display: grid;
+  gap: 0.5rem;
+}
+.cv-linked button {
+  white-space: normal;
+  text-align: start;
+}
+.cv-history-list > li {
+  align-items: flex-start;
+}
+.cv-submission-editor {
+  margin-block: 0.75rem;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--rules);
+}
+.cv-submission-editor h4 {
+  margin: 0;
+}
+.cv-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.cv-confirm input {
+  width: auto;
+}
+@media (max-width: 620px) {
+  .cv-heading,
+  .cv-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .cv-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-actions > button,
+  .cv-filter-buttons > button {
+    min-height: 44px;
+  }
+}

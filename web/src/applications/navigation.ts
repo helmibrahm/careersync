@@ -1,4 +1,12 @@
-import { CalendarDays, Columns3, Files, Inbox, Plug, Sun } from "lucide-react";
+import {
+  CalendarDays,
+  Columns3,
+  FileText,
+  Files,
+  Inbox,
+  Plug,
+  Sun,
+} from "lucide-react";
 
 export const pages = [
   {
@@ -12,6 +20,12 @@ export const pages = [
     name: "Applications",
     Icon: Files,
     search: "records jobs archive list table",
+  },
+  {
+    id: "cv-library",
+    name: "CV Library",
+    Icon: FileText,
+    search: "cv resume version submissions career",
   },
   {
     id: "pipeline",
