@@ -148,6 +148,10 @@ function taskView(task: WireTask, zone: string): Task {
 
 const eventLabels: Record<string, string> = {
   application_created: "Application added",
+  cv_version_associated: "CV version associated",
+  cv_submission_recorded: "CV submission recorded",
+  cv_submission_updated: "Updated CV submission recorded",
+  cv_association_corrected: "CV association corrected",
   application_updated: "Application edited",
   application_held: "Application put on hold",
   application_resumed: "Application resumed",
@@ -291,7 +295,7 @@ export async function writeLocalCRM(
 ) {
   const path = change.id ? `/applications/${change.id}` : "/applications";
   if (change.type === "save" && !change.id) {
-    const { draft, initialTask } = change;
+    const { draft, initialTask, initialCV } = change;
     await send(path, signal, "POST", {
       company_name: draft.company,
       role_title: draft.role,
@@ -299,10 +303,21 @@ export async function writeLocalCRM(
       salary: draft.salary ? Number(draft.salary) : null,
       stage: draft.stage.toLowerCase(),
       initial_task: initialTask && taskPayload(initialTask),
+      initial_cv: initialCV,
     });
     return;
   }
   if (!record) throw new Error("Open an application before changing it.");
+  if (change.type === "cv-submit") {
+    await send(
+      `${path}/cv-submissions`,
+      signal,
+      "POST",
+      change.draft,
+      change.version,
+    );
+    return;
+  }
   if (change.type === "hub-description") {
     await send(
       `${path}/hub/description`,

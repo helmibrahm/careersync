@@ -13,6 +13,8 @@ import type {
   TaskDraft,
 } from "../../repositories/model";
 
+import { CVSelection, CVSubmissions } from "./CVSubmissions";
+import { useCVSelection } from "./use-cv-submissions";
 import { InterviewHub } from "./InterviewHub";
 import { ApplicationTasks } from "./ApplicationTasks";
 
@@ -28,6 +30,7 @@ export function ApplicationEditor({
   commit: Commit;
 }) {
   const [version] = useState(record?.version);
+  const cvPicker = useCVSelection(!record);
   const [draft, setDraft] = useState<Draft>(() =>
     record
       ? {
@@ -72,6 +75,12 @@ export function ApplicationEditor({
             setError("Enter both a company and a role.");
             return;
           }
+          if (!record && cvPicker.selection && !cvPicker.payload) {
+            setError(
+              "Choose a current CV version and enter the submission date, or remove the selection.",
+            );
+            return;
+          }
           setBusy(true);
           if (
             await commit(
@@ -80,6 +89,7 @@ export function ApplicationEditor({
                 id: record?.id,
                 version,
                 draft,
+                initialCV: !record ? cvPicker.payload : undefined,
                 initialTask:
                   !record && initialTask.title.trim()
                     ? { ...initialTask, category: "recruiter_follow_up" }
@@ -118,6 +128,7 @@ export function ApplicationEditor({
           <label>
             Stage
             <select
+              aria-label="Stage"
               value={draft.stage}
               onChange={(event) => set("stage", event.target.value as Stage)}
             >
@@ -147,6 +158,7 @@ export function ApplicationEditor({
           </label>
           {!record && (
             <>
+              <CVSelection picker={cvPicker} optional />
               <label>
                 First task (optional)
                 <input
@@ -220,12 +232,14 @@ function DetailEntries({ entries }: { entries: Activity[] }) {
 }
 export function ApplicationDetail({
   record,
+  stageChangeDisabled,
   close,
   edit,
   commit,
   taskZone,
 }: {
   record: Application;
+  stageChangeDisabled: boolean;
   close: () => void;
   edit: () => void;
   commit: Commit;
@@ -321,6 +335,7 @@ export function ApplicationDetail({
                       <select
                         id="detail-stage"
                         aria-label="Change application stage"
+                        disabled={stageChangeDisabled}
                         value={record.stage}
                         onChange={(event) => {
                           const stage = stages.find(
@@ -367,6 +382,7 @@ export function ApplicationDetail({
                 </p>
               )}
             </section>
+            <CVSubmissions record={record} commit={commit} />
             <div className="detail-management">
               {!record.archived && (
                 <button

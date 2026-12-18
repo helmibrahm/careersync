@@ -62,7 +62,7 @@ jobs:
         run: |
           npm ci --ignore-scripts --engine-strict --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
-          npm run test:e2e -- e2e/local-crm.spec.ts e2e/gmail-fixture.spec.ts
+          npm run test:e2e -- e2e/local-crm.spec.ts e2e/gmail-fixture.spec.ts e2e/cv-versions.spec.ts
       - name: Verify persisted CRM records after container restart
         shell: bash
         run: |

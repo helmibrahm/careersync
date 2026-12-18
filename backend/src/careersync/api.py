@@ -32,6 +32,21 @@ from .contracts import (
     TaskView,
     TodayView,
 )
+from .cv_contracts import (
+    CVApplicationPage,
+    CVApplicationView,
+    CVCreate,
+    CVLifecyclePage,
+    CVLifecycleView,
+    CVPatch,
+    CVSubmissionHistory,
+    CVSubmissionView,
+    CVSubmissionWrite,
+    CVVersionPage,
+    CVVersionView,
+)
+from .cv_repository import CVStatus
+from .cv_service import CVLibrary, version_view
 from .gmail_api import register_gmail
 from .hub_contracts import HubView, JobDescription, Preparation, RoundDraft, RoundView
 from .identity_models import LOCAL_OWNER, Owner
@@ -39,7 +54,7 @@ from .repository import CRMRepository
 from .service import CRM, Problem
 
 PREFIX = "/api/v1"
-REVISION = "0007_interview_hub"
+REVISION = "0008_cv_versions"
 LOG = logging.getLogger(__name__)
 ORIGINS = frozenset(
     f"http://{host}:{port}"
@@ -293,6 +308,103 @@ def create_app(
     Match = Annotated[str | None, Header(alias="If-Match")]
     Limit = Annotated[int, Query(ge=1, le=100)]
 
+    @router.post("/cv-versions", status_code=201)
+    def create_cv(payload: CVCreate, response: Response, crm: Service) -> CVVersionView:
+        with crm.session.begin():
+            item = CVLibrary(crm).create(payload)
+        stamp(response, item.version, f"/cv-versions/{item.id}")
+        return item
+
+    @router.get("/cv-versions")
+    def cv_versions(
+        crm: Service,
+        search: Annotated[str, Query(max_length=160)] = "",
+        status: CVStatus = "all",
+        cursor: UUID | None = None,
+        limit: Limit = 25,
+    ) -> CVVersionPage:
+        library = CVLibrary(crm)
+        rows = library.repo.versions(status, search.strip(), cursor, limit)
+        visible = rows[:limit]
+        counts = library.repo.counts([row.id for row in visible])
+        return CVVersionPage(
+            items=[version_view(row, counts.get(row.id, 0)) for row in visible],
+            next_cursor=rows[limit - 1].id if len(rows) > limit else None,
+        )
+
+    @router.get("/cv-versions/{id}")
+    def get_cv(id: UUID, response: Response, crm: Service) -> CVVersionView:
+        library = CVLibrary(crm)
+        item = library.view(library.version(id))
+        stamp(response, item.version)
+        return item
+
+    @router.patch("/cv-versions/{id}")
+    def patch_cv(
+        id: UUID,
+        payload: CVPatch,
+        response: Response,
+        crm: Service,
+        if_match: Match = None,
+    ) -> CVVersionView:
+        with crm.session.begin():
+            item = CVLibrary(crm).patch(id, payload, if_match)
+        stamp(response, item.version)
+        return item
+
+    @router.get("/cv-versions/{id}/activity")
+    def cv_activity(id: UUID, crm: Service) -> CVLifecyclePage:
+        library = CVLibrary(crm)
+        library.version(id)
+        return CVLifecyclePage(
+            items=[
+                CVLifecycleView.model_validate(row)
+                for row in library.repo.lifecycle(id)
+            ]
+        )
+
+    @router.get("/cv-versions/{id}/applications")
+    def cv_applications(
+        id: UUID, crm: Service, cursor: UUID | None = None, limit: Limit = 25
+    ) -> CVApplicationPage:
+        library = CVLibrary(crm)
+        library.version(id)
+        rows = library.repo.associated(id, cursor, limit)
+        return CVApplicationPage(
+            items=[
+                CVApplicationView(
+                    id=row.id,
+                    role=row.role_title,
+                    company=row.company.name,
+                    archived=row.archived,
+                )
+                for row in rows[:limit]
+            ],
+            next_cursor=rows[limit - 1].id if len(rows) > limit else None,
+        )
+
+    @router.get("/applications/{id}/cv-submissions")
+    def cv_history(id: UUID, response: Response, crm: Service) -> CVSubmissionHistory:
+        item = CVLibrary(crm).history(id)
+        stamp(response, item.version)
+        return item
+
+    @router.post("/applications/{id}/cv-submissions", status_code=201)
+    def record_cv(
+        id: UUID,
+        payload: CVSubmissionWrite,
+        response: Response,
+        crm: Service,
+        if_match: Match = None,
+    ) -> CVSubmissionView:
+        with crm.session.begin():
+            app_record = crm.application(id, lock=True)
+            item = CVLibrary(crm).record(
+                app_record, payload, if_match, corrects_id=payload.corrects_id
+            )
+        stamp(response, app_record.version)
+        return item
+
     @router.post("/companies", status_code=201)
     def create_company(
         payload: CompanyCreate, response: Response, crm: Service
@@ -311,7 +423,10 @@ def create_app(
         payload: ApplicationCreate, response: Response, crm: Service
     ) -> ApplicationView:
         with crm.session.begin():
-            item = crm.view(crm.create_application(payload))
+            record = crm.create_application(payload)
+            if payload.initial_cv:
+                CVLibrary(crm).record(record, payload.initial_cv, initial=True)
+            item = crm.view(record)
         stamp(response, item.version, f"/applications/{item.id}")
         return item
 

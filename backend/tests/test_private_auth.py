@@ -347,3 +347,58 @@ def test_rate_limited_matched_flow_can_be_retried(private, monkeypatch):
     with Session(engine) as db, db.begin():
         db.execute(delete(AuthQuota).where(AuthQuota.name == "exchange"))
     assert callback(http, query["state"]).headers["location"] == "/"
+
+
+def test_cv_routes_require_a_session_and_do_not_expose_loopback_versions(
+    private, client, monkeypatch
+):
+    from uuid import uuid4
+
+    http, _ = private
+    path = f"{BASE}/cv-versions"
+    assert http.get(path).status_code == 401
+    local = client.post(
+        path, json={"name": "Fictional loopback", "label": "v1", "category": "General"}
+    )
+    assert local.status_code == 201
+    local_cv = local.json()
+    csrf = sign_in(http, monkeypatch)["csrf_token"]
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf}
+    assert http.get(path + "/" + local_cv["id"]).status_code == 404
+    assert http.get(path + "/" + local_cv["id"] + "/applications").status_code == 404
+    assert (
+        http.patch(
+            path + "/" + local_cv["id"],
+            json={"retired": True},
+            headers={**headers, "If-Match": local.headers["etag"]},
+        ).status_code
+        == 404
+    )
+    private_cv = http.post(
+        path,
+        json={"name": "Fictional private", "label": "v1", "category": "General"},
+        headers=headers,
+    )
+    assert private_cv.status_code == 201
+    assert client.get(path + "/" + private_cv.json()["id"]).status_code == 404
+    draft = {
+        "id": str(uuid4()),
+        "cv_version_id": local_cv["id"],
+        "cv_revision": local_cv["version"],
+        "submitted_on": "2026-12-10",
+    }
+    app = http.post(
+        f"{BASE}/applications",
+        json={"company_name": "Fictional Orbit", "role_title": "Engineer"},
+        headers=headers,
+    )
+    assert app.status_code == 201
+    assert (
+        http.post(
+            app.headers["location"] + "/cv-submissions",
+            json=draft,
+            headers={**headers, "If-Match": app.headers["etag"]},
+        ).status_code
+        == 404
+    )
+    assert client.get(app.headers["location"] + "/cv-submissions").status_code == 404
