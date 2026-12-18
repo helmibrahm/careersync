@@ -67,6 +67,10 @@ Phase 0 and 0.1 establish the design and prototype. Phase 1.1 implements manual 
 
 Use fictional data only. Reloading resets demo records; local database records survive reload. The isolated [private authentication mode](docs/authentication.md) is distinct from the synthetic demo and the loopback CRM. Google sign-in is identity-only; there is no AI integration or background automation. Notes, Calendar and Smart Inbox remain demo features. Gmail review, a Telegram companion and Google Calendar writes are proposals, not live integrations. The security design calls for separate demo data, least-privilege provider access and explicit approval for external writes.
 
+## Private production
+
+Use the [production runbook](docs/production-runbook.md) and [recovery guide](docs/production-recovery.md) for the separate Apache-based private stack. Do not expose the local development stack or mount real data or secrets into it.
+
 ## Project documentation
 
 - [Product requirements, MVP and roadmap](docs/product.md)

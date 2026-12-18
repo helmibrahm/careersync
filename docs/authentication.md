@@ -10,7 +10,7 @@ This phase adds identity and ownership, not a deployment or a provider integrati
 | Loopback development | Vite development server, `http://127.0.0.1:4178/?mode=local` | Supplied Compose stack with `CAREERSYNC_ENV=local-development`. The API is published only on host loopback, without sessions or Google credentials. Only the reserved synthetic workspace is available. There is no insecure-cookie authentication mode. |
 | Private | Build with `VITE_CAREERSYNC_MODE=private` and serve at the same HTTPS origin as the API | Backend `CAREERSYNC_ENV=private`; no local identity or demo fallback. A URL parameter cannot change this build to demo or local. Use a fresh database with separate credentials and volume. |
 
-The private API refuses plain HTTP; invalid or missing authentication configuration stops startup. Health is not permission to serve CRM data: `/ready` additionally requires schema `0002_identity` and an enrolled private owner. The local Compose file remains synthetic-only; do not run it with private settings or mount real secrets into it.
+The private API refuses plain HTTP; invalid or missing authentication configuration stops startup. Health is not permission to serve CRM data: `/ready` additionally requires schema `0008_cv_versions` and an enrolled private owner. The local Compose file remains synthetic-only; do not run it with private settings or mount real secrets into it.
 
 ## Identity and sessions
 

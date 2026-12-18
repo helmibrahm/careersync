@@ -1,7 +1,53 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from careersync import api
 from careersync.api import local_app
+
+
+def test_production_runtime_refuses_development_mode(private_env, monkeypatch):
+    monkeypatch.setenv("CAREERSYNC_ENV", "local-development")
+    with pytest.raises(RuntimeError, match="requires private mode"):
+        api.production_app()
+
+
+def test_production_runtime_requires_file_database_password(private_env):
+    with pytest.raises(RuntimeError, match="production database configuration"):
+        api.production_app()
+
+
+def test_production_routes_disable_gmail_and_keep_private_boundary(
+    private_env, monkeypatch, tmp_path
+):
+    monkeypatch.delenv("CAREERSYNC_DATABASE_URL")
+    monkeypatch.setenv("CAREERSYNC_DATABASE_USER", "careersync_app")
+    for name, content in {
+        "DATABASE_PASSWORD": "b1" * 24,
+        "GOOGLE_CLIENT_SECRET": "fictional-google-secret-for-testing",
+        "AUTH_KEY": bytes(range(32)).hex(),
+    }.items():
+        monkeypatch.delenv(f"CAREERSYNC_{name}", raising=False)
+        path = tmp_path / name
+        path.write_text(content, encoding="ascii")
+        monkeypatch.setenv(f"CAREERSYNC_{name}_FILE", str(path))
+    with TestClient(api.production_app(), base_url=ORIGIN) as http:
+        assert http.get("/api/v1/applications").status_code == 401
+        assert http.get("/api/v1/gmail/review").status_code == 404
+        assert (
+            http.post(
+                "/api/v1/gmail/fixture-sync", headers={"Origin": ORIGIN}, json={}
+            ).status_code
+            == 404
+        )
+        assert http.get("/openapi.json").status_code == 404
+        assert http.get("http://private.careersync.invalid/health").status_code == 403
+        assert (
+            http.post(
+                "/api/v1/auth/login", content=[b"x" * 20000, b"y" * 20000]
+            ).status_code
+            == 413
+        )
+
 
 ORIGIN = "https://private.careersync.invalid"
 
