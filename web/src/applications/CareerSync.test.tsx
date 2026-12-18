@@ -9,6 +9,39 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { CareerSync } from "./CareerSync";
+import { getPage, visiblePages } from "./navigation";
+
+it("excludes unfinished integrations from production navigation and deep links", () => {
+  vi.stubEnv("VITE_CAREERSYNC_MODE", "production");
+  const original = window.location.href;
+  try {
+    for (const page of ["inbox", "calendar", "integrations"]) {
+      window.history.replaceState(null, "", `#${page}`);
+      expect(getPage()).toBe("today");
+      expect(visiblePages().some((candidate) => candidate.id === page)).toBe(
+        false,
+      );
+    }
+    expect(
+      visiblePages().some((candidate) => candidate.id === "cv-library"),
+    ).toBe(true);
+  } finally {
+    window.history.replaceState(null, "", original);
+  }
+});
+
+it("production uses the private session gate despite a local query parameter", async () => {
+  vi.stubEnv("VITE_CAREERSYNC_MODE", "production");
+  const original = window.location.href;
+  reset = () => window.history.replaceState(null, "", original);
+  window.history.replaceState(null, "", "?mode=local#inbox");
+  const fetch = vi.fn(async () => new Response(null, { status: 401 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<CareerSync />);
+  await screen.findByRole("button", { name: /sign in with google/i });
+  expect(fetch.mock.calls).toHaveLength(1);
+  expect(fetch).toHaveBeenCalledWith("/api/v1/session", expect.anything());
+});
 
 let reset: () => void;
 afterEach(() => {
@@ -16,6 +49,7 @@ afterEach(() => {
   reset?.();
   localStorage.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 function start() {
   const hash = window.location.hash;

@@ -246,6 +246,9 @@ function WorkspaceApp({
             <Today
               workspace={data}
               privateWorkspace={Boolean(account)}
+              integrationsLink={
+                import.meta.env.VITE_CAREERSYNC_MODE !== "production"
+              }
               openRecord={openRecord}
               openEvent={openEvent}
               commit={commit}
@@ -421,7 +424,7 @@ function PrivateMode() {
 
 export function CareerSync() {
   const mode = import.meta.env.VITE_CAREERSYNC_MODE as string | undefined;
-  if (mode === "private") return <PrivateMode />;
+  if (mode === "private" || mode === "production") return <PrivateMode />;
   if (mode !== undefined && mode !== "demo")
     return (
       <SignIn unavailable notice="" retry={() => window.location.reload()} />

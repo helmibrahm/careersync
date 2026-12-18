@@ -18,7 +18,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .auth import PrivateAuth
 from .auth_config import PrivateSettings, private_settings
-from .config import database_url, local_zone, private_database_url
+from .config import (
+    database_url,
+    local_zone,
+    private_database_url,
+    production_database_url,
+)
 from .contracts import (
     ApplicationCreate,
     ApplicationPage,
@@ -96,9 +101,16 @@ def problem(
 
 
 class LocalRequests:
-    def __init__(self, app: ASGIApp, private: PrivateSettings | None = None) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        private: PrivateSettings | None = None,
+        *,
+        bounded: bool = False,
+    ) -> None:
         self.app = app
         self.private = private
+        self.bounded = bounded
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -166,6 +178,24 @@ class LocalRequests:
                 await response(scope, receive, send)
                 return
 
+        # Apache's body limit does not cover every proxied request. These
+        # production endpoints do not consume a request body (including the
+        # identity form), but still reject oversized streams at the API.
+        elif self.bounded:
+            size = 0
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_BODY:
+                    await problem(
+                        request, 413, "payload_too_large", "Request body is too large."
+                    )(scope, receive, send)
+                    return
+
+            async def empty_body() -> Message:
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            receive = empty_body
+
         async def uncached(message: Message) -> None:
             if message["type"] == "http.response.start":
                 message["headers"] = [
@@ -193,7 +223,12 @@ def stamp(response: Response, version: int, location: str | None = None) -> None
 
 
 def create_app(
-    url: URL | str, *, private: PrivateSettings | None = None, test_host: bool = True
+    url: URL | str,
+    *,
+    private: PrivateSettings | None = None,
+    test_host: bool = True,
+    gmail_review: bool = True,
+    bounded: bool = False,
 ) -> FastAPI:
     zone = local_zone()
     engine = create_engine(
@@ -230,7 +265,7 @@ def create_app(
         if private
         else ["localhost", "127.0.0.1", *(["testserver"] if test_host else [])],
     )
-    app.add_middleware(LocalRequests, private=private)
+    app.add_middleware(LocalRequests, private=private, bounded=bounded)
 
     def access(request: Request) -> Iterator[CRM]:
         owner = LOCAL_OWNER
@@ -571,11 +606,32 @@ def create_app(
     def today(crm: Service) -> TodayView:
         return crm.today()
 
-    register_gmail(router, access, fixture_sync=private is None)
+    if gmail_review:
+        register_gmail(router, access, fixture_sync=private is None)
     app.include_router(router)
     if auth:
         app.include_router(auth.router())
     return app
+
+
+def production_app() -> FastAPI:
+    if os.getenv("CAREERSYNC_ENV") != "private":
+        raise RuntimeError("CareerSync production requires private mode")
+    url = production_database_url()
+    if url.username != "careersync_app":
+        raise RuntimeError("CareerSync production requires the runtime database role")
+    if any(
+        not os.getenv(name + "_FILE")
+        for name in ("CAREERSYNC_AUTH_KEY", "CAREERSYNC_GOOGLE_CLIENT_SECRET")
+    ):
+        raise RuntimeError("CareerSync production requires authentication secret files")
+    return create_app(
+        url,
+        private=private_settings(),
+        test_host=False,
+        gmail_review=False,
+        bounded=True,
+    )
 
 
 def local_app() -> FastAPI:

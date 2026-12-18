@@ -2,7 +2,7 @@ import { ArrowRight, FileText, Search } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Modal } from "../common/Modal";
 import type { Application } from "../repositories/model";
-import { pages } from "./navigation";
+import { visiblePages } from "./navigation";
 import type { Page } from "./navigation";
 
 type Result = {
@@ -29,7 +29,7 @@ export function CommandSearch({
   const [index, setIndex] = useState(0);
   const needle = query.toLocaleLowerCase("en-MY").trim();
   const results: Result[] = [
-    ...pages.map((page): Result => ({
+    ...visiblePages().map((page): Result => ({
       id: page.id,
       title: page.id === "pipeline" ? "Applications · Pipeline" : page.name,
       detail: page.id === "pipeline" ? "View" : "Page",

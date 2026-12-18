@@ -12,7 +12,7 @@ import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import { Brand } from "../common/Brand";
 import { Modal } from "../common/Modal";
 import { usePreference } from "../common/preferences";
-import { pages } from "./navigation";
+import { pages, visiblePages } from "./navigation";
 import type { Page } from "./navigation";
 
 const minWidth = 188;
@@ -66,13 +66,17 @@ function Navigation({
       <div>
         {!collapsed && <p>WORKSPACE</p>}
         {group(
-          pages.filter(({ id }) => id !== "pipeline" && id !== "integrations"),
+          visiblePages().filter(
+            ({ id }) => id !== "pipeline" && id !== "integrations",
+          ),
         )}
       </div>
-      <div>
-        {!collapsed && <p>SETTINGS</p>}
-        {group(pages.filter(({ id }) => id === "integrations"))}
-      </div>
+      {visiblePages().some(({ id }) => id === "integrations") && (
+        <div>
+          {!collapsed && <p>SETTINGS</p>}
+          {group(visiblePages().filter(({ id }) => id === "integrations"))}
+        </div>
+      )}
     </nav>
   );
 }
