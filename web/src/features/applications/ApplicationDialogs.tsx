@@ -232,12 +232,14 @@ function DetailEntries({ entries }: { entries: Activity[] }) {
 }
 export function ApplicationDetail({
   record,
+  stageChangeDisabled,
   close,
   edit,
   commit,
   taskZone,
 }: {
   record: Application;
+  stageChangeDisabled: boolean;
   close: () => void;
   edit: () => void;
   commit: Commit;
@@ -333,6 +335,7 @@ export function ApplicationDetail({
                       <select
                         id="detail-stage"
                         aria-label="Change application stage"
+                        disabled={stageChangeDisabled}
                         value={record.stage}
                         onChange={(event) => {
                           const stage = stages.find(

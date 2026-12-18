@@ -70,11 +70,12 @@ function WorkspaceApp({
     if (local && returningToToday) void refetch();
   }, [local, page, refetch]);
   const [change] = useChangeMutation({ selectFromResult: () => ({}) });
+  const workspaceReady = !isError && !isFetching;
   const canWrite = useRef(!local);
   useLayoutEffect(() => {
     // Keep the commit callback stable: table cell definitions retain open drafts.
-    canWrite.current = !local || Boolean(data && !isError && !isFetching);
-  }, [data, isError, isFetching, local]);
+    canWrite.current = !local || Boolean(data && workspaceReady);
+  }, [data, workspaceReady, local]);
   const commit = useCallback<Commit>(
     async (command, success) => {
       try {
@@ -277,7 +278,7 @@ function WorkspaceApp({
             <GmailInbox
               fixtures={!account}
               records={data.records}
-              workspaceReady={!isError && !isFetching}
+              workspaceReady={workspaceReady}
               open={openRecord}
             />
           )}
@@ -312,6 +313,7 @@ function WorkspaceApp({
         <ApplicationDetail
           key={record.id}
           record={record}
+          stageChangeDisabled={local && !workspaceReady}
           taskZone={data?.localToday?.zone}
           close={close}
           edit={() => setOverlay({ kind: "edit", id: record.id })}

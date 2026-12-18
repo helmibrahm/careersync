@@ -58,17 +58,51 @@ test("local CRM persists tasks, stage and activity across browser reload", async
   const before = await (await request.get(url)).json();
   expect(before.next_action.title).toBe(high);
   await page.keyboard.press("Escape");
-  await page.goto("/?mode=local#today");
+  // Today renders cached rows while its route-entry workspace read is pending.
+  let markRefreshing!: () => void;
+  let releaseRefresh!: () => void;
+  const refreshing = new Promise<void>((resolve) => {
+    markRefreshing = resolve;
+  });
+  const released = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
+  await page.route(
+    "**/api/v1/today",
+    async (route) => {
+      markRefreshing();
+      await released;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   const queue = page.getByRole("region", { name: /Next actions/ });
   const work = queue
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: role, exact: true }) });
-  await expect(work.first().getByText(high, { exact: true })).toBeVisible();
-  await expect(work.first().locator("time")).toContainText("2000");
-  await open();
-  await drawer
-    .getByRole("combobox", { name: "Change application stage" })
-    .selectOption("Interviewing");
+  const stage = drawer.getByRole("combobox", {
+    name: "Change application stage",
+  });
+  try {
+    await page.goto("/?mode=local#today");
+    await refreshing;
+    await expect(work.first().getByText(high, { exact: true })).toBeVisible();
+    await expect(work.first().locator("time")).toContainText("2000");
+    await work.first().getByRole("button", { name: role, exact: true }).click();
+    await expect(stage).toBeDisabled();
+  } finally {
+    releaseRefresh();
+  }
+  await expect(stage).toBeEnabled();
+  const [patched] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === new URL(url).pathname &&
+        r.request().method() === "PATCH",
+    ),
+    stage.selectOption("Interviewing"),
+  ]);
+  expect(patched.status()).toBe(200);
   await expect
     .poll(async () => (await (await request.get(url)).json()).stage)
     .toBe("interviewing");
