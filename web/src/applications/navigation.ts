@@ -53,8 +53,16 @@ export const pages = [
   },
 ] as const;
 export type Page = (typeof pages)[number]["id"];
+export function visiblePages() {
+  return import.meta.env.VITE_CAREERSYNC_MODE === "production"
+    ? pages.filter(
+        ({ id }) => !["inbox", "calendar", "integrations"].includes(id),
+      )
+    : pages;
+}
 export function getPage(): Page {
   return (
-    pages.find((page) => `#${page.id}` === window.location.hash)?.id ?? "today"
+    visiblePages().find((page) => `#${page.id}` === window.location.hash)?.id ??
+    "today"
   );
 }

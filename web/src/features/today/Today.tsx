@@ -37,12 +37,14 @@ const labels = {
 export function Today({
   workspace,
   privateWorkspace = false,
+  integrationsLink = true,
   openRecord,
   openEvent,
   commit,
 }: {
   workspace: Workspace;
   privateWorkspace?: boolean;
+  integrationsLink?: boolean;
   openRecord: OpenRecord;
   openEvent: OpenEvent;
   commit: Commit;
@@ -321,12 +323,14 @@ export function Today({
             : worklist
               ? "Local database · fictional records only."
               : "Sample data only."}{" "}
-          <a href="#integrations" className="text-link">
-            {privateWorkspace
-              ? "No Gmail or Calendar connections"
-              : "No live connections"}{" "}
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
+          {integrationsLink && (
+            <a href="#integrations" className="text-link">
+              {privateWorkspace
+                ? "No Gmail or Calendar connections"
+                : "No live connections"}{" "}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          )}
         </p>
       </div>
       {editing && (
